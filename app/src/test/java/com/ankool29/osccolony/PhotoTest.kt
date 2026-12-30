@@ -66,4 +66,21 @@ class PhotoTest {
         val cas = listOf(photo(300, 200) { _, _ -> gris(128) }, photo(200, 300) { _, _ -> gris(0) }, photo(256, 256) { _, _ -> al.nextInt() or (255 shl 24) }, photo(64, 512) { x, y -> gris(x * y % 256) }, photo(512, 40) { x, _ -> gris(x / 2) })
         for (p in cas) for (m in Lecture.entries) assertTrue(Atelier.lire(p, m).sculpture.all { it in -1f..1f })
     }
+
+    /** Images qui ressemblent à de vraies photos : grandes taches douces, dégradés, grain, tous formats. */
+    @Test fun photosOrdinaires() {
+        val al = Random(9); var ratees = ""
+        val tailles = listOf(384 to 512, 512 to 384, 288 to 512, 512 to 288, 236 to 512, 512 to 512, 512 to 32)
+        repeat(60) { n ->
+            val (l, h) = tailles[n % tailles.size]
+            val t = List(1 + n % 7) { FloatArray(6) { al.nextFloat() } }; val grain = n % 4 * 6
+            val p = photo(l, h) { x, y ->
+                var a = 40f + 60f * y / h; var b = 90f
+                for (q in t) { val dx = (x.toFloat() / l - q[0]) / (.05f + .5f * q[2]); val dy = (y.toFloat() / h - q[1]) / (.05f + .5f * q[3]); val g = kotlin.math.exp(-(dx * dx + dy * dy)); a += 150 * (q[4] - .4f) * g; b += 150 * (q[5] - .4f) * g }
+                val d = if (grain == 0) 0 else al.nextInt(-grain, grain + 1); rvb(a.toInt() + d, b.toInt() + d, ((a + b) / 2).toInt() + d)
+            }
+            for (m in Lecture.entries) runCatching { assertTrue(Atelier.lire(p, m).sculpture.all { it in -1f..1f }) }.onFailure { ratees += "$m $l x $h : $it\n" }
+        }
+        assertTrue(ratees, ratees.isEmpty())
+    }
 }

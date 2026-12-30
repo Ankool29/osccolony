@@ -27,4 +27,6 @@ def ecran(): global x;A('shell','uiautomator','dump','/sdcard/v.xml');x=A('shell
 ecran();toucher('Photo');time.sleep(1);ecran();toucher('Galerie');time.sleep(8);cap('galerie');ecran()
 m=re.search(r'content-desc="[^"]*(?:Photo taken|Photo prise|collines)[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x);print('miniature',bool(m))
 if m: a,b,c,d=map(int,m.groups());A('shell','input','tap',str((a+c)//2),str((b+d)//2))
-time.sleep(5);ecran();toucher('Horizon');time.sleep(3);cap(5);vivant('photo')
+time.sleep(5);ecran()
+for q in ('Motif','Couleurs','Relief','Horizon'): toucher(q);time.sleep(3);vivant('photo, '+q)
+cap(5)

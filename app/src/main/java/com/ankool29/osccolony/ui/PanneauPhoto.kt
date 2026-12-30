@@ -62,7 +62,9 @@ fun PanneauPhoto(e: Etat, p: EtatPhoto, m: Modifier) {
         val photo = p.photo ?: return
         p.mode = mode
         portee.launch {
-            val t = p.deja[mode] ?: withContext(Dispatchers.Default) { Atelier.lire(photo, mode) }.also { p.deja[mode] = it }
+            // une photo inattendue ne doit jamais fermer l'app
+            val t = p.deja[mode] ?: withContext(Dispatchers.Default) { runCatching { Atelier.lire(photo, mode) }.getOrNull() }?.also { p.deja[mode] = it }
+            if (t == null) { if (p.mode == mode) p.message = "${mode.nom} n'a rien donné sur cette photo. Essaie une autre lecture."; return@launch }
             if (p.mode != mode || e.photo !== p) return@launch // un autre mode a été choisi entre-temps
             p.trouve = t
             p.message = t.texte

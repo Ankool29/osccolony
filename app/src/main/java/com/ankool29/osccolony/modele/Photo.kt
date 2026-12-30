@@ -138,6 +138,7 @@ object Atelier {
         var t = 1; while (t < maxi && somme[t] > 0) t++  // sort du pic central
         val pics = (max(5, t)..maxi).filter { somme[it] > somme[it - 1] && somme[it] >= somme[it + 1] }
         val top = pics.maxOfOrNull { somme[it] } ?: return long / 4f to 0f
+        if (top <= 0) return pics.first { somme[it] == top }.toFloat() to 0f // rien ne se répète : fréquent sur une photo ordinaire
         // le premier pic presque aussi haut que le meilleur : le motif, pas deux motifs
         val k = pics.first { somme[it] >= .8 * top }
         val den = somme[k - 1] - 2 * somme[k] + somme[k + 1]; val f = if (abs(den) > 1e-9) .5 * (somme[k - 1] - somme[k + 1]) / den else 0.0
