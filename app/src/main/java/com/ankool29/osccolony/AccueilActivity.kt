@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ankool29.osccolony.biotope.BiotopeActivity
 import com.ankool29.osccolony.forme.FormeActivity
 import com.ankool29.osccolony.sable.SableActivity
 import com.ankool29.osccolony.ui.Encre
@@ -54,6 +55,7 @@ class AccueilActivity : ComponentActivity() {
                 Text("Atelier sonore", color = Encre, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
                 Porte("Sable", "Un son brisé en grains qui tombent et coulent", Color(0xFFE9A763), Color(0xFF2A1509), { sable() }) { aller(SableActivity::class.java) }
                 Porte("Osc Colony", "Une membrane à sculpter, une colonie qui la chante", Color(0xFF6E3B86), Encre, { colonie() }) { aller(ColonieActivity::class.java) }
+                Porte("Biotope", "Des rythmes vivants qui naissent, mangent et mutent", Color(0xFF2B6F69), Encre, { biotope() }) { aller(BiotopeActivity::class.java) }
                 Porte("Forme et matière", "Dessine ou scanne un objet, frappe-le", Color(0xFFB9772F), Color(0xFF1D0F02), { forme() }) { aller(FormeActivity::class.java) }
             }
         }
@@ -80,6 +82,14 @@ private fun DrawScope.colonie() {
     drawCircle(Color(0xFFC75F76), size.height * .34f, Offset(size.width * .52f, size.height * .95f), alpha = .8f); drawCircle(Color(0xFF231A4A), size.height * .30f, Offset(size.width * .93f, size.height * .62f), alpha = .8f)
     val r = size.height * .55f; drawCircle(Luciole, r, o, style = Stroke(2.dp.toPx()))
     for (a in listOf(3.35f, 3.6f, 3.72f, 4.4f, 4.95f, 5.1f, 5.7f)) { val p = o + Offset(cos(a) * r, sin(a) * r); drawCircle(Luciole, 11.dp.toPx(), p, alpha = .3f); drawCircle(Color.White, 4.dp.toPx(), p) }
+}
+private fun DrawScope.biotope() {
+    val c = listOf(0xFFF27F5E, 0xFFF7D062, 0xFFC9F2C0, 0xFF93CDF8, 0xFFE07DB8).map { Color(it) }; val h = size.height
+    for ((i, q) in listOf(Triple(.80f, .62f, .17f), Triple(.55f, .80f, .11f), Triple(.62f, .46f, .06f), Triple(.93f, .32f, .08f), Triple(.34f, .84f, .07f)).withIndex()) {
+        val o = Offset(size.width * q.first, h * q.second); val r = h * q.third
+        drawCircle(c[i], r, o); val m = intArrayOf(0x2511, 0x1010, 0x5455, 0x4908, 0x2448)[i]
+        for (k in 0 until 16) if (m shr k and 1 == 1) { val a = k * .3927f - 1.5708f; drawCircle(c[i], 2.6.dp.toPx(), o + Offset(cos(a), sin(a)) * (r * 1.4f + 3.dp.toPx())) }
+    }
 }
 private fun DrawScope.forme() {
     val w = size.width; val h = size.height

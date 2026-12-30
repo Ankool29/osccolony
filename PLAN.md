@@ -1,6 +1,6 @@
 # Atelier sonore : plan
 
-Une seule app pour tous les instruments expérimentaux : accueil (`AccueilActivity`), puis Sable, Osc Colony, Forme et matière. Un nouveau concept = une activité et une porte sur l'accueil.
+Une seule app pour tous les instruments expérimentaux : accueil (`AccueilActivity`), puis Sable, Osc Colony, Biotope, Forme et matière. Un nouveau concept = une activité et une porte sur l'accueil.
 
 ## Sable
 
@@ -8,6 +8,14 @@ Une seule app pour tous les instruments expérimentaux : accueil (`AccueilActivi
 2. **Le décor** : planches à tracer, gomme, décors tout faits (sablier, marches, tamis, moulin) ; chaque planche transpose ses grains sur une gamme pentatonique (réglage Accord). (validée)
 3. **Les couches** : trois sons mêlés, vent, aimant. (en test)
 4. **Les passerelles** : « Vers Sable » dans Osc Colony (dix dernières secondes jouées) et Forme et matière (son actuel) ; « Reverser » reprend la sortie de Sable. (en test)
+
+## Biotope
+
+Rythmes vivants : chaque percussion est une créature dont les gènes portent un motif de 16 pas. Elle mange les pas que son espèce laisse libres ; les rythmes s'emboîtent par la concurrence.
+
+1. **L'étang** : cinq espèces, naissances, mutations, prédation, orage, figer, nourrir, poser, retirer ; tempo, swing, WAV, vers Sable. (en test)
+
+Idées gardées : créatures faites d'un son de Sable ou d'un objet de Forme et matière, saisons, sortie MIDI vers l'OXI et la MPC.
 
 ## Osc Colony
 

@@ -5,3 +5,5 @@ g++ -std=c++17 -O2 -Wall -I app/src/main/cpp -o /tmp/test_colonie tests-moteur/t
 /tmp/test_colonie
 g++ -std=c++17 -O2 -Wall -I app/src/main/cpp -o /tmp/test_sable tests-moteur/test_sable.cpp
 /tmp/test_sable
+g++ -std=c++17 -O2 -Wall -Wno-misleading-indentation -I app/src/main/cpp -o /tmp/test_biotope tests-moteur/test_biotope.cpp
+/tmp/test_biotope

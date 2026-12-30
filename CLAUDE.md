@@ -1,9 +1,10 @@
 # Atelier sonore (dépôt osccolony)
 
-App Android qui réunit les instruments originaux de l'utilisateur : Sable, Osc Colony, Forme et matière. Garder l'identifiant `com.ankool29.osccolony`. Pour un utilisateur qui n'a que son Galaxy S25 Ultra. Tout est construit par GitHub Actions. Étapes : `PLAN.md`.
+App Android qui réunit les instruments originaux de l'utilisateur : Sable, Osc Colony, Biotope, Forme et matière. Garder l'identifiant `com.ankool29.osccolony`. Pour un utilisateur qui n'a que son Galaxy S25 Ultra. Tout est construit par GitHub Actions. Étapes : `PLAN.md`.
 
 - `AccueilActivity` : une porte par instrument. `ui/Commun.kt` : pièces partagées (Rotatif, Onglets, Bouton, Annonce, BoutonRec).
 - Sable : `cpp/sable.h` (physique et grains dans le fil audio), paquet `sable/`. Tests : `tests-moteur/test_sable.cpp`.
+- Biotope : `cpp/biotope.h` (vie, horloge et percussions dans le fil audio), paquet `biotope/`. Tests : `tests-moteur/test_biotope.cpp`.
 - Passerelles : `Passerelle` (son en transit) et `Couches` (les trois sons, gardés dans `files/sable`) dans `sable/Couches.kt` ; `Memoire` (dix dernières secondes) dans `cpp/bande.h`. Forme et matière passe par le bouton `#one` de la page, détourné par `Pont.versSable`.
 - Forme et matière : page web dans `assets/forme/`, activité Java dans `forme/`, tests `tests-forme/moteur.cjs`. **La source est le dépôt Synthexp** (développé dans d'autres conversations, avec un plugin MPC qui en dépend) : ne pas modifier la copie, `synchroniser-forme.sh` la remplace à chaque construction.
 - Osc Colony (`ColonieActivity`) : moteur C++ sans dépendance dans `app/src/main/cpp` : `membrane.h` (sculpture fine 256 x 256 + mouvement 64 x 64), `moteur.h` (lecture, voix, file de notes), `params.h` (réglages, ajouter seulement à la fin), `jni.cpp` (Oboe). Fil audio sans verrou ni allocation. La membrane avance par blocs de 128 échantillons.

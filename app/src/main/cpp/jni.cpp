@@ -1,4 +1,5 @@
 // Sortie audio Oboe (faible latence) et pont JNI vers com.ankool29.osccolony.Moteur
+#include <chrono>
 #include <jni.h>
 #include <oboe/Oboe.h>
 
@@ -8,6 +9,7 @@
 
 #include "moteur.h"
 #include "sable.h"
+#include "biotope.h"
 
 namespace {
 col::Moteur gMoteur;
@@ -96,6 +98,8 @@ private:
 Sortie<col::Moteur> gSortie(gMoteur);
 sable::Moteur gSable;
 Sortie<sable::Moteur> gSortieSable(gSable);
+biotope::Moteur gBiotope((uint32_t)std::chrono::system_clock::now().time_since_epoch().count());
+Sortie<biotope::Moteur> gSortieBiotope(gBiotope);
 }  // namespace
 
 namespace {
@@ -173,4 +177,27 @@ JNS(void, vue)(JNIEnv* env, jobject, jfloatArray t) { static float b[3 * sable::
 JNS(void, enregistrer)(JNIEnv*, jobject, jboolean oui) { gSable.bande.enregistrer(oui); }
 JNS(jboolean, aDeborde)(JNIEnv*, jobject) { return gSable.bande.aDeborde(); }
 JNS(jint, lireEnregistrement)(JNIEnv* env, jobject, jfloatArray t) { float b[4096]; const int n = gSable.bande.lire(b, std::min<int>(4096, env->GetArrayLength(t))); env->SetFloatArrayRegion(t, 0, n, b); return n; }
+}
+
+#define JNB(type, nom) JNIEXPORT type JNICALL Java_com_ankool29_osccolony_biotope_MoteurBiotope_##nom
+extern "C" {
+JNB(jboolean, demarrer)(JNIEnv*, jobject) { return gSortieBiotope.ouvrir(); }
+JNB(void, arreter)(JNIEnv*, jobject) { gSortieBiotope.fermer(); }
+JNB(jint, frequence)(JNIEnv*, jobject) { return gSortieBiotope.frequence(); }
+JNB(void, param)(JNIEnv*, jobject, jint i, jfloat x) { gBiotope.param(i, x); }
+JNB(void, jouer)(JNIEnv*, jobject, jboolean oui) { gBiotope.jouer(oui); }
+JNB(void, geler)(JNIEnv*, jobject, jboolean oui) { gBiotope.geler(oui); }
+JNB(void, orage)(JNIEnv*, jobject) { gBiotope.orage(); }
+JNB(void, renaitre)(JNIEnv*, jobject) { gBiotope.renaitre(); }
+JNB(void, poser)(JNIEnv*, jobject, jint e, jfloat x, jfloat y) { gBiotope.poser(e, x, y); }
+JNB(void, retirer)(JNIEnv*, jobject, jfloat x, jfloat y) { gBiotope.retirer(x, y); }
+JNB(void, nourrir)(JNIEnv*, jobject, jboolean oui, jfloat x, jfloat y) { gBiotope.nourrir(oui, x, y); }
+JNB(void, boite)(JNIEnv*, jobject, jfloat h) { gBiotope.boite(h); }
+constexpr int VUE_BIOTOPE = biotope::MAX * biotope::CHAMPS + 3;
+JNB(void, vue)(JNIEnv* env, jobject, jfloatArray t) { float b[VUE_BIOTOPE]; gBiotope.vue(b); env->SetFloatArrayRegion(t, 0, VUE_BIOTOPE, b); }
+JNB(void, restaurer)(JNIEnv* env, jobject, jfloatArray t) { if (env->GetArrayLength(t) < VUE_BIOTOPE) return; float b[VUE_BIOTOPE]; env->GetFloatArrayRegion(t, 0, VUE_BIOTOPE, b); gBiotope.restaurer(b); }
+JNB(jfloatArray, reprendre)(JNIEnv* env, jobject) { return reprise(env, gBiotope.memoire); }
+JNB(void, enregistrer)(JNIEnv*, jobject, jboolean oui) { gBiotope.bande.enregistrer(oui); }
+JNB(jboolean, aDeborde)(JNIEnv*, jobject) { return gBiotope.bande.aDeborde(); }
+JNB(jint, lireEnregistrement)(JNIEnv* env, jobject, jfloatArray t) { float b[4096]; const int n = gBiotope.bande.lire(b, std::min<int>(4096, env->GetArrayLength(t))); env->SetFloatArrayRegion(t, 0, n, b); return n; }
 }

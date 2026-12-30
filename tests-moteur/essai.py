@@ -17,6 +17,9 @@ def toucher(t):
     m=re.search(r'(?:text|content-desc)="'+t+r'"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x);print('trouve',t,bool(m),flush=True)
     if m: a,b,c,d=map(int,m.groups());A('shell','input','tap',str((a+c)//2),str((b+d)//2))
 w,h=map(int,A('shell','wm','size').split()[-1].split('x'))
+# Biotope
+ecran();toucher('Biotope');time.sleep(4);cap('bio1');vivant('biotope');ecran();toucher('Pic');time.sleep(1);A('shell','input','tap',str(w//2),str(h//3));toucher('Nourrir');A('shell','input','swipe',str(w//2),str(h//3),str(w//2),str(h//3),'3500');cap('bio2');toucher('Vie');time.sleep(1);cap('bio3');toucher('Son');toucher('Orage');time.sleep(6);cap('bio4');toucher('Figer');toucher('Enregistrer');time.sleep(3);toucher('Enregistrer');time.sleep(6);vivant('biotope vie');print('WAV biotope :',A('shell','ls','-l','/sdcard/Music/Biotope/').strip())
+ecran();toucher('Accueil');time.sleep(2);ecran();toucher('Biotope');time.sleep(3);cap('bio5');vivant('biotope retour');ecran();toucher('Vers Sable');time.sleep(5);cap('bio6');vivant('biotope vers sable');ecran();toucher('Accueil');time.sleep(2)
 # Sable
 ecran();toucher('Sable');time.sleep(3);cap('sable1');time.sleep(3);cap('sable2');vivant('sable');ecran();toucher('Couler');toucher('Enregistrer');A('emu','sensor','set','acceleration','7:7:0');time.sleep(3);cap('sable3');toucher('Enregistrer');time.sleep(8);A('emu','sensor','set','acceleration','0:9.8:0');vivant('sable incliné')
 ecran();toucher('Décor');time.sleep(1);ecran();toucher('Sablier');time.sleep(1);toucher('Verser');time.sleep(5);cap('decor1');toucher('Tamis');toucher('Tracer');time.sleep(1);A('shell','input','swipe',str(w//8),str(int(h*.62)),str(w*3//5),str(int(h*.68)),'600');toucher('Verser');time.sleep(4);cap('decor2');toucher('Moulin');toucher('Verser');time.sleep(6);cap('decor3');vivant('sable décor')
