@@ -12,6 +12,8 @@ import androidx.activity.enableEdgeToEdge
 import com.ankool29.osccolony.modele.Reglage
 import com.ankool29.osccolony.ui.Etat
 import com.ankool29.osccolony.ui.Instrument
+import java.io.File
+import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
     private lateinit var etat: Etat
@@ -48,9 +50,14 @@ class MainActivity : ComponentActivity() {
 
     private fun sauver() {
         val r = FloatArray(Moteur.COTE * Moteur.COTE).also(Moteur::lireRepos)
-        val o = ByteArray(r.size) { (r[it] * 127).toInt().coerceIn(-127, 127).toByte() }
+        // écrit à côté puis renomme : une coupure ne laisse jamais un fichier à moitié écrit
+        runCatching {
+            val f = File(filesDir, "membrane.tmp")
+            f.writeBytes(ByteArray(r.size) { (r[it] * 127).roundToInt().coerceIn(-127, 127).toByte() })
+            f.renameTo(File(filesDir, "membrane.bin"))
+        }
         getSharedPreferences("colonie", Context.MODE_PRIVATE).edit().apply {
-            putString("membrane", Base64.encodeToString(o, Base64.NO_WRAP))
+            remove("membrane")
             putInt("octave", etat.octave)
             Reglage.entries.forEach { putFloat(it.name, etat.valeurs[it.ordinal]) }
         }.apply()
@@ -60,7 +67,15 @@ class MainActivity : ComponentActivity() {
         val p = getSharedPreferences("colonie", Context.MODE_PRIVATE)
         Reglage.entries.forEach { etat.regler(it, p.getFloat(it.name, it.depart)) }
         etat.octave = p.getInt("octave", 3).coerceIn(0, 7)
-        val o = p.getString("membrane", null)?.let { runCatching { Base64.decode(it, Base64.NO_WRAP) }.getOrNull() } ?: return
-        if (o.size == Moteur.COTE * Moteur.COTE) Moteur.chargerRepos(FloatArray(o.size) { o[it] / 127f })
+        val o = runCatching { File(filesDir, "membrane.bin").readBytes() }.getOrNull()
+        if (o != null && o.size == Moteur.COTE * Moteur.COTE) { Moteur.sculpter(FloatArray(o.size) { o[it] / 127f }); return }
+        // sculpture d'une version précédente, en 64 x 64 : on l'agrandit
+        val a = p.getString("membrane", null)?.let { runCatching { Base64.decode(it, Base64.NO_WRAP) }.getOrNull() } ?: return
+        if (a.size != 64 * 64) return
+        Moteur.sculpter(FloatArray(Moteur.COTE * Moteur.COTE) {
+            val x = (it % Moteur.COTE) * 63f / (Moteur.COTE - 1); val y = (it / Moteur.COTE) * 63f / (Moteur.COTE - 1); val i = minOf(62, x.toInt()); val j = minOf(62, y.toInt())
+            val h = a[j * 64 + i] * (1 - x + i) + a[j * 64 + i + 1] * (x - i); val b = a[j * 64 + 64 + i] * (1 - x + i) + a[j * 64 + 65 + i] * (x - i)
+            (h * (1 - y + j) + b * (y - j)) / 127f
+        })
     }
 }

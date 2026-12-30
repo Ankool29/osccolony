@@ -7,7 +7,7 @@
 #include "params.h"
 
 namespace col {
-constexpr int T = 512, NIV = 8, BLOC = 128, VOIX = 10, ESSAIM = 12, POINTS = VOIX * ESSAIM, PAS = 32;
+constexpr int T = 1024, NIV = 9, BLOC = 128, VOIX = 10, ESSAIM = 12, POINTS = VOIX * ESSAIM, PAS = 32;
 using Cplx = std::complex<float>;
 
 inline void fft(Cplx* x, const Cplx* w, bool inverse) {  // T points
@@ -27,7 +27,7 @@ inline void fft(Cplx* x, const Cplx* w, bool inverse) {  // T points
             }
 }
 
-/** Une forme d'onde, en huit versions de moins en moins riches pour ne jamais dépasser l'audible. */
+/** Une forme d'onde, en neuf versions de moins en moins riches pour ne jamais dépasser l'audible. */
 struct Onde {
     float t[NIV][T + 4];
     void vider() { for (auto& n : t) std::fill(n, n + T + 4, 0.f); }
@@ -53,7 +53,9 @@ public:
     Moteur() {
         for (int i = 0; i < NB_REGLAGES; ++i) reglages[i].store(DEPARTS[i], std::memory_order_relaxed);
         for (int i = 0; i < T / 2; ++i) w[i] = std::polar(1.f, -6.2831853f * i / T);
-        membrane.depart();
+        Membrane::depart(aCharger);
+        membrane.charger(aCharger);
+        std::fill(membrane.e, membrane.e + NN, 0.f);
         for (auto& c : ondes) for (auto& o : c) o.vider();
         montrer();
     }
@@ -76,14 +78,43 @@ public:
         return true;
     }
     void tenir(bool oui) { tenu.store(oui, std::memory_order_relaxed); }
-    void ordre(int o) { action.store(o, std::memory_order_release); }  // 1 aplanir, 2 hasard, 3 tout lâcher
-    void vue(float* u, float* pos) const { for (int i = 0; i < NN; ++i) u[i] = image[i].load(std::memory_order_relaxed); for (int i = 0; i < POINTS; ++i) pos[i] = points[i].load(std::memory_order_relaxed); }
-    void lireRepos(float* r) const { for (int i = 0; i < NN; ++i) r[i] = imageRepos[i].load(std::memory_order_relaxed); }
+    void ordre(int o) { action.store(o, std::memory_order_release); }  // 3 tout lâcher
+    void positions(float* pos) const { for (int i = 0; i < POINTS; ++i) pos[i] = points[i].load(std::memory_order_relaxed); }
+    void lireRepos(float* r) const { for (int i = 0; i < FF; ++i) r[i] = membrane.repos[i].load(std::memory_order_relaxed); }
+    /** Faux si la sculpture précédente n'a pas encore été prise : l'appelant réessaie. */
     bool chargerRepos(const float* r) {
         if (charge.load(std::memory_order_acquire)) return false;
-        for (int i = 0; i < NN; ++i) aCharger[i] = std::isfinite(r[i]) ? std::min(1.f, std::max(-1.f, r[i])) : 0.f;
+        for (int i = 0; i < FF; ++i) aCharger[i] = std::isfinite(r[i]) ? std::min(1.f, std::max(-1.f, r[i])) : 0.f;
         charge.store(true, std::memory_order_release);
         return true;
+    }
+    /** La membrane en image FIN x FIN (ARGB), éclairée d'en haut à gauche. */
+    void peindre(uint32_t* px) const {
+        static thread_local float h[FF], m[NN];
+        for (int i = 0; i < NN; ++i) m[i] = image[i].load(std::memory_order_relaxed);
+        for (int y = 0; y < FIN; ++y) {
+            const float Y = y * (N - 1.f) / (FIN - 1);
+            const int iy = std::min(N - 2, (int)Y);
+            const float fy = Y - iy;
+            for (int x = 0; x < FIN; ++x) {
+                const float X = x * (N - 1.f) / (FIN - 1);
+                const int ix = std::min(N - 2, (int)X), i = iy * N + ix;
+                const float fx = X - ix, a = m[i] + fx * (m[i + 1] - m[i]), b = m[i + N] + fx * (m[i + N + 1] - m[i + N]);
+                h[y * FIN + x] = a + fy * (b - a) + membrane.repos[y * FIN + x].load(std::memory_order_relaxed);
+            }
+        }
+        static constexpr int C[6][3] = {{14, 27, 58}, {51, 39, 107}, {110, 59, 134}, {199, 95, 118}, {242, 162, 101}, {252, 227, 174}};
+        for (int y = 0; y < FIN; ++y)
+            for (int x = 0; x < FIN; ++x) {
+                const int i = y * FIN + x, g = x ? i - 1 : i, d = x < FIN - 1 ? i + 1 : i, o = y ? i - FIN : i, b = y < FIN - 1 ? i + FIN : i;
+                const float gx = (h[d] - h[g]) * 10.f, gy = (h[b] - h[o]) * 10.f;
+                const float l = std::min(1.7f, std::max(.25f, (gx * .55f + gy * .7f + .75f) / std::sqrt(1 + gx * gx + gy * gy) / .75f));
+                const float t = std::min(4.999f, std::max(0.f, (h[i] * .42f + .42f) * 5));
+                const int k = (int)t;
+                uint32_t c = 0xFF;
+                for (int q = 0; q < 3; ++q) c = c << 8 | (uint32_t)std::min(255.f, (C[k][q] + (t - k) * (C[k + 1][q] - C[k][q])) * l);
+                px[i] = c;
+            }
     }
 
     // ---- fil audio ----
@@ -146,11 +177,11 @@ private:
 #undef X
     };
     static constexpr int FILE_N = 128;
-    std::atomic<float> reglages[NB_REGLAGES], dx[DOIGTS] = {}, dy[DOIGTS] = {}, df[DOIGTS] = {}, image[NN] = {}, imageRepos[NN] = {}, points[POINTS] = {};
+    std::atomic<float> reglages[NB_REGLAGES], dx[DOIGTS] = {}, dy[DOIGTS] = {}, df[DOIGTS] = {}, image[NN] = {}, points[POINTS] = {};
     std::atomic<int> dm[DOIGTS] = {}, ecrit{0}, lu{0}, action{0};
     std::atomic<bool> tenu{false}, charge{false};
     int file[FILE_N] = {};
-    float aCharger[NN] = {};
+    float aCharger[FF];
     bool enfonce[128] = {};
     Voix voix[VOIX];
     uint32_t horloge = 0;
@@ -221,7 +252,7 @@ private:
 
     /** Prépare pour une voix les deux formes d'onde entre lesquelles elle glisse pendant ce bloc. */
     void preparer(int i, float fs) {
-        const float lv = std::log2(std::max(1e-6f, 128.f * voix[i].freq * 1.05f / (.45f * fs))), c = std::ceil(lv);
+        const float lv = std::log2(std::max(1e-6f, 256.f * voix[i].freq * 1.05f / (.45f * fs))), c = std::ceil(lv);
         const int n = std::min(NIV - 1, std::max(0, (int)c)), m = std::min(NIV - 1, n + 1);
         const float q = lv <= -1 ? 0.f : std::min(1.f, std::max(0.f, lv - (c - 1)));
         for (int a = 0; a < 2; ++a)
@@ -252,12 +283,10 @@ private:
             e >= 0 ? jouer(e, true) : jouer(-1 - e, false);
         }
         const int o = action.exchange(0, std::memory_order_acq_rel);
-        if (o == 1) membrane.aplanir();
-        if (o == 2) membrane.hasard();
         if (o == 3) std::fill(enfonce, enfonce + 128, false);
         const bool garder = tenu.load(std::memory_order_relaxed) && o != 3;
         for (auto& v : voix) if (v.note >= 0 && v.tenue && !enfonce[v.note] && !garder) v.tenue = false;
-        if (charge.load(std::memory_order_acquire)) { std::copy(aCharger, aCharger + NN, membrane.repos); charge.store(false, std::memory_order_release); }
+        if (charge.load(std::memory_order_acquire)) { membrane.charger(aCharger); charge.store(false, std::memory_order_release); }
 
         membrane.tension = r(TENSION);
         membrane.rappel = r(RAPPEL);
@@ -336,7 +365,7 @@ private:
         const float cible = .30f / std::sqrt(eff * eff + .0036f) * std::min(1.f, eff / .004f);
         niveau += .08f * (cible - niveau);
         Onde &g = ondes[0][neuve], &d = ondes[1][neuve];
-        for (int n = 0, h = 128; n < NIV; ++n, h >>= 1) {
+        for (int n = 0, h = 256; n < NIV; ++n, h >>= 1) {
             std::fill(temp, temp + T, Cplx(0));
             for (int i = 1; i <= h; ++i) { const float p = i > h * .75f ? 1.f - (i - h * .75f) / (h * .25f + 1.f) : 1.f; temp[i] = spectre[i] * p; temp[T - i] = spectre[T - i] * p; }
             fft(temp, w, true);
@@ -353,7 +382,7 @@ private:
                 const Voix& v = voix[i];
                 points[i * ESSAIM + m].store(v.note >= 0 && v.env > .01f && v.poids[m] > .3f ? place(i, m) : -1.f, std::memory_order_relaxed);
             }
-        for (int i = 0; i < NN; ++i) { image[i].store(membrane.u[i], std::memory_order_relaxed); imageRepos[i].store(membrane.repos[i], std::memory_order_relaxed); }
+        for (int i = 0; i < NN; ++i) image[i].store(membrane.e[i], std::memory_order_relaxed);
     }
 };
 }  // namespace col

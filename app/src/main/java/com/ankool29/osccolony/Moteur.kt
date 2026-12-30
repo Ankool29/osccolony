@@ -4,7 +4,7 @@ package com.ankool29.osccolony
 object Moteur {
     init { System.loadLibrary("osccolony") }
 
-    const val COTE = 64
+    const val COTE = 256
     const val ESSAIM = 12
     const val POINTS = 10 * ESSAIM
     const val DOIGTS = 10
@@ -15,11 +15,14 @@ object Moteur {
     external fun param(numero: Int, valeur: Float)
     external fun note(note: Int, enfoncee: Boolean): Boolean
     external fun tenir(oui: Boolean)
-    /** 1 aplanir, 2 sculpture au hasard, 3 tout lâcher. */
+    /** 3 : tout lâcher. */
     external fun ordre(numero: Int)
     /** mode : 0 levé, 1 pousser, 2 creuser, 3 bomber. */
     external fun doigt(numero: Int, mode: Int, x: Float, y: Float, force: Float)
-    external fun vue(hauteurs: FloatArray, positions: FloatArray)
+    external fun positions(cible: FloatArray)
+    /** La membrane en image COTE x COTE. */
+    external fun peindre(cible: IntArray)
+    external fun hasard(cible: FloatArray, graine: Int)
     external fun lireRepos(cible: FloatArray)
     external fun chargerRepos(source: FloatArray): Boolean
 
@@ -27,4 +30,7 @@ object Moteur {
     fun jouer(n: Int, on: Boolean) {
         repeat(if (on) 1 else 40) { if (note(n, on)) return; Thread.sleep(1) }
     }
+
+    /** Remplace la sculpture, en attendant si le moteur n'a pas encore pris la précédente. À appeler hors de l'interface. */
+    @Synchronized fun sculpter(r: FloatArray) { repeat(60) { if (chargerRepos(r)) return; Thread.sleep(5) } }
 }

@@ -21,26 +21,13 @@ import com.ankool29.osccolony.Moteur
 import com.ankool29.osccolony.modele.Reglage
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.math.sqrt
 
-private const val N = Moteur.COTE
-private const val IMG = 128 // image deux fois plus fine que la grille, puis lissée à l'affichage
-
-/** Du creux (nuit) à la bosse (abricot clair). */
-private val TEINTES = IntArray(256).also { t ->
-    val c = listOf(0xFF0E1B3A, 0xFF33276B, 0xFF6E3B86, 0xFFC75F76, 0xFFF2A265, 0xFFFCE3AE).map { it.toInt() }
-    for (i in t.indices) {
-        val p = i / 255f * (c.size - 1); val k = p.toInt().coerceAtMost(c.size - 2); val f = p - k
-        fun m(s: Int) = (((c[k] shr s) and 255) * (1 - f) + ((c[k + 1] shr s) and 255) * f).toInt()
-        t[i] = (m(16) shl 16) or (m(8) shl 8) or m(0)
-    }
-}
+private const val IMG = Moteur.COTE
 
 private val LUCIOLES = listOf(Luciole, Color(0xFF7DE8E0), Color(0xFFFFC94D), Color(0xFFFF8FA8), Color(0xFFB7A6FF))
 
 @Composable
 fun VueMembrane(e: Etat, m: Modifier) {
-    val u = remember { FloatArray(N * N) }
     val pos = remember { FloatArray(Moteur.POINTS) }
     val px = remember { IntArray(IMG * IMG) }
     val bmp = remember { Bitmap.createBitmap(IMG, IMG, Bitmap.Config.ARGB_8888) }
@@ -49,8 +36,8 @@ fun VueMembrane(e: Etat, m: Modifier) {
     var tic by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) {
         while (true) withFrameNanos { t ->
-            Moteur.vue(u, pos)
-            peindre(u, px)
+            Moteur.positions(pos)
+            Moteur.peindre(px)
             bmp.setPixels(px, 0, IMG, 0, 0, IMG, IMG)
             tic = t
         }
@@ -93,24 +80,6 @@ fun VueMembrane(e: Etat, m: Modifier) {
                 drawCircle(c.copy(alpha = .22f), 10.dp.toPx(), p, blendMode = BlendMode.Plus)
                 drawCircle(c, 4.dp.toPx(), p); drawCircle(Color.White, 2.dp.toPx(), p)
             }
-        }
-    }
-}
-
-private fun peindre(u: FloatArray, px: IntArray) {
-    var o = 0
-    for (y in 0 until IMG) {
-        val fy = y * (N - 1f) / (IMG - 1); val iy = fy.toInt().coerceAtMost(N - 2); val ty = fy - iy
-        for (x in 0 until IMG) {
-            val fx = x * (N - 1f) / (IMG - 1); val ix = fx.toInt().coerceAtMost(N - 2); val tx = fx - ix
-            val i = iy * N + ix; val a = u[i]; val b = u[i + 1]; val c = u[i + N]; val d = u[i + N + 1]
-            val h = (a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty
-            val gx = ((b - a) * (1 - ty) + (d - c) * ty) * 5f; val gy = ((c - a) * (1 - tx) + (d - b) * tx) * 5f
-            // lumière rasante venant d'en haut à gauche
-            val l = ((gx * .55f + gy * .7f + .75f) / sqrt(1 + gx * gx + gy * gy) / .75f).coerceIn(.25f, 1.7f)
-            val t = TEINTES[((h * .42f + .42f) * 255).toInt().coerceIn(0, 255)]
-            fun k(s: Int) = (((t shr s) and 255) * l).toInt().coerceAtMost(255)
-            px[o++] = (255 shl 24) or (k(16) shl 16) or (k(8) shl 8) or k(0)
         }
     }
 }

@@ -30,10 +30,12 @@ import com.ankool29.osccolony.Moteur
 import com.ankool29.osccolony.modele.Comportement
 import com.ankool29.osccolony.modele.Groupe
 import com.ankool29.osccolony.modele.Reglage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.random.Random
 
 val Fond = Color(0xFF1B1228)
 val Creux = Color(0xFF2A1D3B)
@@ -49,6 +51,7 @@ class Etat {
     var onglet by mutableStateOf(Groupe.COLONIE)
     /** Passage en cours vers un comportement ; toucher un bouton rotatif l'interrompt. */
     var passage: Job? = null
+    var photo by mutableStateOf<EtatPhoto?>(null)
     var tenir by mutableStateOf(false)
     var sonPret by mutableStateOf(true)
     fun regler(r: Reglage, x: Float) { valeurs[r.ordinal] = x.coerceIn(0f, 1f); Moteur.param(r.ordinal, valeurs[r.ordinal]) }
@@ -56,6 +59,8 @@ class Etat {
 
 @Composable
 fun Instrument(e: Etat) {
+    val portee = rememberCoroutineScope()
+    fun sculpter(f: (Int) -> FloatArray) { portee.launch(Dispatchers.Default) { Moteur.sculpter(f(Moteur.COTE * Moteur.COTE)) } }
     Column(Modifier.fillMaxSize().background(Fond).safeDrawingPadding().padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Osc Colony", color = Encre, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
@@ -66,9 +71,12 @@ fun Instrument(e: Etat) {
             Bouton("Pousser", Icone.POUSSER, e.geste == 1, Modifier.weight(1f)) { e.geste = 1 }
             Bouton("Creuser", Icone.CREUSER, e.geste == 2, Modifier.weight(1f)) { e.geste = 2 }
             Bouton("Bomber", Icone.BOMBER, e.geste == 3, Modifier.weight(1f)) { e.geste = 3 }
-            Bouton("Aplanir", Icone.APLANIR, false, Modifier.weight(1f)) { Moteur.ordre(1) }
-            Bouton("Hasard", Icone.HASARD, false, Modifier.weight(1f)) { Moteur.ordre(2) }
+            Bouton("Aplanir", Icone.APLANIR, false, Modifier.weight(1f)) { sculpter { FloatArray(it) } }
+            Bouton("Hasard", Icone.HASARD, false, Modifier.weight(1f)) { sculpter { n -> FloatArray(n).also { Moteur.hasard(it, Random.nextInt()) } } }
+            Bouton("Photo", Icone.PHOTO, e.photo != null, Modifier.weight(1f)) { e.photo = if (e.photo == null) EtatPhoto(FloatArray(Moteur.COTE * Moteur.COTE).also(Moteur::lireRepos)) else null }
         }
+        val photo = e.photo
+        if (photo != null) PanneauPhoto(e, photo, Modifier.fillMaxWidth().height(186.dp)) else {
         Row(Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(10.dp)).background(Creux).padding(3.dp)) {
             Groupe.entries.forEach { g ->
                 val actif = g == e.onglet
@@ -79,6 +87,7 @@ fun Instrument(e: Etat) {
         }
         Row(Modifier.fillMaxWidth()) { e.onglet.reglages.forEach { r -> key(r) { Potard(r, e, Modifier.weight(1f)) } }
             if (e.onglet == Groupe.ECHANGE) Comportement.entries.forEach { c -> BoutonComportement(c, e, Modifier.weight(1f)) }
+        }
         }
         Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Petit("−", false, Modifier.width(48.dp), "Octave en dessous") { changerOctave(e, -1) }
@@ -94,12 +103,12 @@ fun Instrument(e: Etat) {
 private fun changerOctave(e: Etat, d: Int) { e.octave = (e.octave + d).coerceIn(0, 7) }
 
 @Composable
-private fun Petit(t: String, actif: Boolean, m: Modifier, description: String, action: () -> Unit) =
-    Box(m.fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(if (actif) Luciole else Creux).clickable(onClick = action).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
-        Text(t, color = if (actif) Fond else Encre, fontSize = 14.sp, maxLines = 1)
+internal fun Petit(t: String, actif: Boolean, m: Modifier, description: String, fond: Color = Creux, possible: Boolean = true, action: () -> Unit) =
+    Box(m.fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(if (actif) Luciole else fond).clickable(possible, onClick = action).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
+        Text(t, color = (if (actif) Fond else Encre).copy(alpha = if (possible) 1f else .4f), fontSize = 14.sp, maxLines = 1, softWrap = false)
     }
 
-private enum class Icone { POUSSER, CREUSER, BOMBER, APLANIR, HASARD }
+private enum class Icone { POUSSER, CREUSER, BOMBER, APLANIR, HASARD, PHOTO }
 
 @Composable
 private fun Bouton(t: String, i: Icone, actif: Boolean, m: Modifier, action: () -> Unit) {
@@ -115,6 +124,7 @@ private fun DrawScope.icone(i: Icone, c: Color) {
     fun vague(creux: Float) = Path().apply { moveTo(0f, h * .6f); cubicTo(w * .3f, h * .6f, w * .32f, h * (.6f + creux), w * .5f, h * (.6f + creux)); cubicTo(w * .68f, h * (.6f + creux), w * .7f, h * .6f, w, h * .6f) }
     when (i) {
         Icone.POUSSER -> { for (k in 0..2) drawArc(c, 200f, 140f, false, Offset(w * (.32f - .16f * k), h * (.55f - .17f * k)), Size(w * (.36f + .32f * k), h * (.5f + .34f * k)), style = s) }
+        Icone.PHOTO -> { drawRoundRect(c, Offset(w * .08f, h * .22f), Size(w * .84f, h * .72f), androidx.compose.ui.geometry.CornerRadius(h * .16f), style = s); drawCircle(c, h * .2f, Offset(w * .5f, h * .58f), style = s); drawLine(c, Offset(w * .38f, h * .08f), Offset(w * .62f, h * .08f), s.width, StrokeCap.Round) }
         Icone.CREUSER -> drawPath(vague(.38f), c, style = s)
         Icone.BOMBER -> drawPath(vague(-.5f), c, style = s)
         Icone.APLANIR -> { drawLine(c, Offset(0f, h * .6f), Offset(w, h * .6f), s.width, StrokeCap.Round); drawLine(c, Offset(w * .3f, h * .25f), Offset(w * .7f, h * .25f), s.width * 1.8f, StrokeCap.Round) }

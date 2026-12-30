@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <mutex>
+#include <vector>
 
 #include "moteur.h"
 
@@ -101,12 +102,13 @@ JNI(jboolean, note)(JNIEnv*, jobject, jint n, jboolean on) { return gMoteur.note
 JNI(void, tenir)(JNIEnv*, jobject, jboolean oui) { gMoteur.tenir(oui); }
 JNI(void, ordre)(JNIEnv*, jobject, jint o) { gMoteur.ordre(o); }
 JNI(void, doigt)(JNIEnv*, jobject, jint j, jint mode, jfloat x, jfloat y, jfloat force) { gMoteur.doigt(j, mode, x, y, force); }
-JNI(void, vue)(JNIEnv* env, jobject, jfloatArray u, jfloatArray p) {
-    float a[col::NN], b[col::POINTS];
-    gMoteur.vue(a, b);
-    env->SetFloatArrayRegion(u, 0, col::NN, a);
-    env->SetFloatArrayRegion(p, 0, col::POINTS, b);
+JNI(void, positions)(JNIEnv* env, jobject, jfloatArray p) { float b[col::POINTS]; gMoteur.positions(b); env->SetFloatArrayRegion(p, 0, col::POINTS, b); }
+JNI(void, peindre)(JNIEnv* env, jobject, jintArray t) {
+    static uint32_t px[col::FF];  // un seul fil dessine
+    gMoteur.peindre(px);
+    env->SetIntArrayRegion(t, 0, col::FF, reinterpret_cast<const jint*>(px));
 }
-JNI(void, lireRepos)(JNIEnv* env, jobject, jfloatArray t) { float a[col::NN]; gMoteur.lireRepos(a); env->SetFloatArrayRegion(t, 0, col::NN, a); }
-JNI(jboolean, chargerRepos)(JNIEnv* env, jobject, jfloatArray t) { float a[col::NN]; env->GetFloatArrayRegion(t, 0, col::NN, a); return gMoteur.chargerRepos(a); }
+JNI(void, lireRepos)(JNIEnv* env, jobject, jfloatArray t) { std::vector<float> a(col::FF); gMoteur.lireRepos(a.data()); env->SetFloatArrayRegion(t, 0, col::FF, a.data()); }
+JNI(jboolean, chargerRepos)(JNIEnv* env, jobject, jfloatArray t) { std::vector<float> a(col::FF); env->GetFloatArrayRegion(t, 0, col::FF, a.data()); return gMoteur.chargerRepos(a.data()); }
+JNI(void, hasard)(JNIEnv* env, jobject, jfloatArray t, jint graine) { std::vector<float> a(col::FF); col::Membrane::hasard(a.data(), (uint32_t)graine); env->SetFloatArrayRegion(t, 0, col::FF, a.data()); }
 }

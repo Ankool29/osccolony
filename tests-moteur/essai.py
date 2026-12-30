@@ -21,3 +21,10 @@ def toucher(t):
 toucher('Tenir les notes');toucher('Échange');time.sleep(1);A('shell','uiautomator','dump','/sdcard/v.xml');x=A('shell','cat','/sdcard/v.xml');toucher('Essaim');A('shell','input','tap',str(w//4),str(int(h*.9)));A('shell','input','tap',str(w*2//3),str(int(h*.9)));time.sleep(5);cap(4);vivant('échange')
 A('shell','input','keyevent','HOME');time.sleep(2);A('shell','am','start','-W','-n',PK+'/.MainActivity');time.sleep(3);vivant('retour');cap(3)
 l=A('shell','dumpsys','media.audio_flinger');print('flux audio',"ouvert" if PK in A('shell','dumpsys','audio') else 'non vu')
+# la photo : une image de collines est poussée dans la galerie, puis choisie
+A('push','tests-moteur/collines.jpg','/sdcard/Pictures/collines.jpg');A('shell','content','call','--uri','content://media','--method','scan_volume','--arg','external_primary');time.sleep(3)
+def ecran(): global x;A('shell','uiautomator','dump','/sdcard/v.xml');x=A('shell','cat','/sdcard/v.xml')
+ecran();toucher('Photo');time.sleep(1);ecran();toucher('Galerie');time.sleep(8);cap('galerie');ecran()
+m=re.search(r'content-desc="[^"]*(?:Photo taken|Photo prise|collines)[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x);print('miniature',bool(m))
+if m: a,b,c,d=map(int,m.groups());A('shell','input','tap',str((a+c)//2),str((b+d)//2))
+time.sleep(5);ecran();toucher('Horizon');time.sleep(3);cap(5);vivant('photo')
