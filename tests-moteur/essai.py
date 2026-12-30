@@ -4,8 +4,9 @@ A=lambda *a:subprocess.run(['adb',*a],capture_output=True,text=True).stdout
 PK='com.ankool29.osccolony';A('install','-r','osc-colony.apk');A('logcat','-c')
 def cap(n): A('shell','screencap','-p','/sdcard/e.png');A('pull','/sdcard/e.png',f'ecran-{n}.png')
 def vivant(quand):
-    l=A('logcat','-d')
-    if not A('shell','pidof',PK).strip() or 'FATAL EXCEPTION' in l or 'Fatal signal' in l: cap('erreur');i=max(l.find('FATAL EXCEPTION'),l.find('Fatal signal'));print('ECHEC',quand,l[max(0,i-200):i+3000]);sys.exit(1)
+    # seuls les plantages de notre app comptent : celles du système plantent parfois au démarrage de l'émulateur
+    l=A('logcat','-d','-b','crash');nous='Process: '+PK in l or '>>> '+PK in l
+    if nous or not A('shell','pidof',PK).strip(): cap('erreur');print('ECHEC',quand,l[-3000:]);sys.exit(1)
     print('OK',quand,flush=True)
 A('shell','am','start','-W','-n',PK+'/.MainActivity');time.sleep(8);vivant('ouverture');cap(1)
 w,h=map(int,A('shell','wm','size').split()[-1].split('x'))
