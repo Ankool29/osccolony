@@ -99,10 +99,10 @@ fun EcranSable(e: EtatSable, rec: VueRec, retour: () -> Unit) {
         }
         Onglets(GroupeSable.entries.map { it.nom }, e.onglet.ordinal) { e.onglet = GroupeSable.entries[it] }
         if (e.onglet == GroupeSable.DECOR) Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).height(62.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Outil.entries.forEach { o -> Bouton(o.nom, e.outil == o, Modifier.weight(1f), { icOutil(o, it) }) { e.outil = o } }
+            Outil.entries.forEach { o -> Bouton(o.nom, e.outil == o, Modifier.weight(1f), { icOutil(o, it) }, 11) { e.outil = o } }
             Spacer(Modifier.width(4.dp))
-            Decor.entries.forEach { d -> Bouton(d.nom, false, Modifier.weight(1f), { icDecor(d, it) }) { e.decorer(d.planches(e.hauteur)); e.outil = Outil.REMUER } }
-            Bouton("Vider", false, Modifier.weight(1f), { icVide(it) }) { e.decorer(emptyList()) }
+            Decor.entries.forEach { d -> Bouton(d.nom, false, Modifier.weight(1f), { icDecor(d, it) }, 11) { e.decorer(d.planches(e.hauteur)); e.outil = Outil.REMUER } }
+            Bouton("Vider", false, Modifier.weight(1f), { icVide(it) }, 11) { e.decorer(emptyList()) }
         }
         else Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).height(62.dp)) {
             e.onglet.reglages.forEach { r -> key(r) { Rotatif(r.nom, e.valeurs[r.ordinal], r.depart, r == ReglageSable.HAUTEUR, r::lire, Modifier.weight(1f)) { e.regler(r, it) } } }

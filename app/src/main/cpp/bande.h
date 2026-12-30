@@ -27,7 +27,7 @@ public:
     }
 
 private:
-    static constexpr uint32_t TAILLE = 1u << 17;
+    static constexpr uint32_t TAILLE = 1u << 19;  // plus de cinq secondes
     float b[TAILLE] = {};
     std::atomic<uint32_t> ecrit{0}, lu{0};
     std::atomic<bool> actif{false}, perdu{false};

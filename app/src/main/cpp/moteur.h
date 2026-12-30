@@ -201,7 +201,7 @@ private:
 #undef X
     };
     static constexpr int FILE_N = 128;
-    static constexpr uint32_t FILE_REC = 1u << 17;  // plus d'une seconde
+    static constexpr uint32_t FILE_REC = 1u << 19;  // plus de cinq secondes
     float rec[FILE_REC] = {};
     std::atomic<uint32_t> recEcrit{0}, recLu{0};
     std::atomic<bool> enregistre{false}, debordement{false};

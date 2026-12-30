@@ -117,7 +117,7 @@ internal fun Petit(t: String, actif: Boolean, m: Modifier, description: String, 
 private enum class Icone { POUSSER, CREUSER, BOMBER, APLANIR, HASARD, PHOTO }
 
 @Composable
-private fun Bouton(t: String, i: Icone, actif: Boolean, m: Modifier, action: () -> Unit) = Bouton(t, actif, m, { icone(i, it) }, action)
+private fun Bouton(t: String, i: Icone, actif: Boolean, m: Modifier, action: () -> Unit) = Bouton(t, actif, m, { icone(i, it) }, action = action)
 
 private fun DrawScope.icone(i: Icone, c: Color) {
     val w = size.width; val h = size.height; val s = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round)
