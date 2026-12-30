@@ -32,5 +32,5 @@ for q in ('Motif','Couleurs','Relief','Horizon'): toucher(q);time.sleep(3);vivan
 cap(5)
 # la scène : charger un son d'origine, en mémoriser un, enregistrer trois secondes
 ecran();toucher('Garder la photo');ecran();toucher('Sons');time.sleep(2);ecran();toucher('Orgue de sel');time.sleep(2);toucher('Nom du son');time.sleep(1);A('shell','input','text','Essai');time.sleep(1);ecran();toucher('Mémoriser');time.sleep(2);cap(6);vivant('sons');ecran();toucher('Fermer');time.sleep(1);ecran()
-toucher('Enregistrer');time.sleep(3);toucher('Enregistrer');time.sleep(5);cap(7);vivant('enregistrement')
+A('shell','input','tap',str(w//4),str(int(h*.9)));toucher('Enregistrer');time.sleep(3);cap(8);toucher('Enregistrer');time.sleep(5);cap(7);vivant('enregistrement')
 print('fichier son :',A('shell','run-as',PK,'ls','-l','files/sons').strip());print('WAV :',A('shell','ls','-l','/sdcard/Music/Osc\\ Colony/').strip())

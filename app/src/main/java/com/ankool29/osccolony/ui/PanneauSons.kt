@@ -53,13 +53,15 @@ fun FenetreSons(e: Etat, boite: Boite, fermer: () -> Unit) {
         }
     }
     Dialog(fermer, DialogProperties(usePlatformDefaultWidth = false)) {
+        val clavier = androidx.compose.ui.platform.LocalFocusManager.current // à demander ici : la fenêtre a le sien
         Column(Modifier.fillMaxWidth(.94f).fillMaxHeight(.82f).clip(RoundedCornerShape(18.dp)).background(Fond).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.height(48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BasicTextField(nom, { nom = it.take(28).replace("\n", ""); souci = null }, Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(Creux).semantics { contentDescription = "Nom du son" },
-                    textStyle = TextStyle(Encre, 16.sp), singleLine = true, cursorBrush = SolidColor(Luciole), keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
+                    textStyle = TextStyle(Encre, 16.sp), singleLine = true, cursorBrush = SolidColor(Luciole), keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = androidx.compose.ui.text.input.ImeAction.Done), keyboardActions = androidx.compose.foundation.text.KeyboardActions { clavier.clearFocus() },
                     decorationBox = { champ -> Box(Modifier.padding(horizontal = 12.dp), Alignment.CenterStart) { if (nom.isEmpty()) Text("Nom du son actuel", color = Doux, fontSize = 16.sp, maxLines = 1); champ() } })
                 val n = nom.trim()
                 Petit(if (n in miens) "Remplacer" else "Mémoriser", n.isNotEmpty(), Modifier.width(112.dp), "Mémoriser", Creux, n.isNotEmpty()) {
+                    clavier.clearFocus() // referme le clavier, qui cacherait la liste
                     portee.launch {
                         val valeurs = Reglage.entries.associateWith { e.valeurs[it.ordinal] }; val octave = e.octave
                         val ok = withContext(Dispatchers.IO) { runCatching { boite.garder(Son(n, valeurs, octave, FloatArray(Moteur.COTE * Moteur.COTE).also(Moteur::lireRepos))) }.isSuccess }
