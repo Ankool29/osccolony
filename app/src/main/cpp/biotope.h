@@ -314,15 +314,16 @@ private:
                 if (d < .6f) { ax += .5f * x / d * std::min(1.f, d / .1f); ay += .5f * y / d * std::min(1.f, d / .1f); }
                 if (d < .2f) a.energie = std::min(2.6f, a.energie + dt * .7f);
             }
-            const float m = .07f;
+            const float m = .13f;
             if (a.x < m) ax += 3 * (m - a.x); if (a.x > 1 - m) ax -= 3 * (a.x - 1 + m);
             if (a.y * H < m) ay += 3 * (m - a.y * H); if (a.y * H > H - m) ay -= 3 * (a.y * H - H + m);
             a.vx += dt * (2.5f * ax - 1.6f * a.vx);
             a.vy += dt * (2.5f * ay - 1.6f * a.vy);
             // chaque coup est aussi un coup de nageoire
             const float el = 1 + 2.2f * a.eclat;
-            a.x = clamp(a.x + dt * a.vx * el);
-            a.y = clamp(a.y + dt * a.vy * el / H);
+            const float bx = .065f, by = .065f / H;  // jamais coupée par le bord
+            a.x = std::min(1 - bx, std::max(bx, a.x + dt * a.vx * el));
+            a.y = std::min(1 - by, std::max(by, a.y + dt * a.vy * el / H));
             if (std::hypot(a.vx, a.vy) > .01f) { float d = std::atan2(a.vy, a.vx) - a.cap; d -= 6.2831853f * std::round(d / 6.2831853f); a.cap += dt * 1.5f * d; }
         }
         eclair *= std::exp(-dt * 3.f);

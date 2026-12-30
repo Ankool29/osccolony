@@ -85,7 +85,7 @@ private fun DrawScope.colonie() {
 }
 private fun DrawScope.biotope() {
     val c = listOf(0xFFF27F5E, 0xFFF7D062, 0xFFC9F2C0, 0xFF93CDF8, 0xFFE07DB8).map { Color(it) }; val h = size.height
-    for ((i, q) in listOf(Triple(.80f, .62f, .17f), Triple(.55f, .80f, .11f), Triple(.62f, .46f, .06f), Triple(.93f, .32f, .08f), Triple(.34f, .84f, .07f)).withIndex()) {
+    for ((i, q) in listOf(Triple(.78f, .70f, .16f), Triple(.55f, .80f, .11f), Triple(.62f, .54f, .06f), Triple(.94f, .56f, .07f), Triple(.34f, .84f, .07f)).withIndex()) {
         val o = Offset(size.width * q.first, h * q.second); val r = h * q.third
         drawCircle(c[i], r, o); val m = intArrayOf(0x2511, 0x1010, 0x5455, 0x4908, 0x2448)[i]
         for (k in 0 until 16) if (m shr k and 1 == 1) { val a = k * .3927f - 1.5708f; drawCircle(c[i], 2.6.dp.toPx(), o + Offset(cos(a), sin(a)) * (r * 1.4f + 3.dp.toPx())) }
