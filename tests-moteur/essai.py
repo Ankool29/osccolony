@@ -12,5 +12,12 @@ A('shell','am','start','-W','-n',PK+'/.MainActivity');time.sleep(8);vivant('ouve
 w,h=map(int,A('shell','wm','size').split()[-1].split('x'))
 A('shell','input','swipe',str(w//3),str(h//4),str(w*2//3),str(h//3),'1500');vivant('pousser')
 A('shell','input','motionevent','DOWN',str(w//4),str(int(h*.9)));time.sleep(4);cap(2);A('shell','input','motionevent','UP',str(w//4),str(int(h*.9)));vivant('clavier')
+# onglet Échange, puis le comportement Panique, note tenue
+A('shell','uiautomator','dump','/sdcard/v.xml');x=A('shell','cat','/sdcard/v.xml')
+import re
+def toucher(t):
+    m=re.search(r'(?:text|content-desc)="'+t+r'"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x);print('trouve',t,bool(m))
+    if m: a,b,c,d=map(int,m.groups());A('shell','input','tap',str((a+c)//2),str((b+d)//2))
+toucher('Tenir les notes');toucher('Échange');time.sleep(1);A('shell','uiautomator','dump','/sdcard/v.xml');x=A('shell','cat','/sdcard/v.xml');toucher('Essaim');A('shell','input','tap',str(w//4),str(int(h*.9)));A('shell','input','tap',str(w*2//3),str(int(h*.9)));time.sleep(5);cap(4);vivant('échange')
 A('shell','input','keyevent','HOME');time.sleep(2);A('shell','am','start','-W','-n',PK+'/.MainActivity');time.sleep(3);vivant('retour');cap(3)
 l=A('shell','dumpsys','media.audio_flinger');print('flux audio',"ouvert" if PK in A('shell','dumpsys','audio') else 'non vu')

@@ -15,7 +15,10 @@
     X(DESACCORD, .35f) \
     X(ATTIRANCE, .50f) \
     X(ERRANCE, .20f) \
-    X(CLANS, .0f)
+    X(CLANS, .0f) \
+    X(EMPREINTE, .35f) \
+    X(PENTE, .25f) \
+    X(RONDE, .22f)
 enum Reglage {
 #define X(n, d) n,
     COL_REGLAGES(X)

@@ -44,7 +44,7 @@ struct Voix {
     float freq = 0, phase = 0, env = 0;
     uint32_t age = 0;
     // la colonie de cette note
-    float th[ESSAIM] = {}, ecart[ESSAIM] = {}, humeur[ESSAIM] = {}, inc[ESSAIM] = {}, poids[ESSAIM] = {};
+    float th[ESSAIM] = {}, ecart[ESSAIM] = {}, humeur[ESSAIM] = {}, inc[ESSAIM] = {}, poids[ESSAIM] = {}, glisse[ESSAIM] = {};
     float unisson = 0, gain = 1;
 };
 
@@ -174,7 +174,7 @@ private:
         // désaccords répartis régulièrement, puis mélangés pour que gauche et droite s'équilibrent
         for (int m = 0; m < ESSAIM; ++m) {
             v.ecart[m] = m == 0 ? 0.f : (m & 1 ? -1.f : 1.f) * (.25f + .75f * (float)((m * 5) % ESSAIM) / (ESSAIM - 1)) + .08f * alea();
-            v.humeur[m] = 0;
+            v.humeur[m] = v.glisse[m] = 0;
             v.th[m] = m == 0 ? 0.f : .12f * alea();
             v.th[m] -= std::floor(v.th[m]);
             v.poids[m] = presence(m);
@@ -212,7 +212,7 @@ private:
         }
         for (int m = 0; m < ESSAIM; ++m) {
             const float f = v.freq * std::exp2((d[m] - centre) / 1200.f);  // la colonie reste centrée sur la note
-            v.inc[m] = (f + k * (Z * c[m] - C * z[m])) / fs;  // Z c - C z = r sin(psi - theta)
+            v.inc[m] = (f + k * (Z * c[m] - C * z[m]) + v.glisse[m]) / fs;  // Z c - C z = r sin(psi - theta)
         }
         // ensemble, la colonie est plus forte : on en garde une partie seulement
         const float ens = std::hypot(C1, Z1) / q, s = std::sqrt(q);
@@ -265,6 +265,7 @@ private:
         membrane.vent = r(VENT);
         Doigt d[DOIGTS];
         for (int j = 0; j < DOIGTS; ++j) { d[j].mode = dm[j].load(std::memory_order_acquire); d[j].x = dx[j].load(std::memory_order_relaxed); d[j].y = dy[j].load(std::memory_order_relaxed); d[j].force = df[j].load(std::memory_order_relaxed); }
+        echanger(fs);
         membrane.avancer(BLOC / fs, d);
 
         ka = 1.f - std::exp(-1.f / (fs * .002f * std::pow(1000.f, r(ATTAQUE))));
@@ -277,6 +278,45 @@ private:
         scanner(largeur);
         for (int i = 0; i < VOIX; ++i) if (voix[i].note >= 0) preparer(i, fs);
         if (++images >= 5) { images = 0; montrer(); }
+    }
+
+    /** Point du trajet, a en tours. */
+    void trajet(float a, float& x, float& y) const {
+        const float t = 6.2831853f * a, pet = .45f * lissePetales, R = (.05f + .40f * lisseRayon) * (1.f + pet * std::cos(5.f * t)) / (1.f + pet);
+        x = .5f + R * std::cos(t);
+        y = .5f + R * std::sin(t);
+    }
+    /** Place d'un membre sur le trajet, relative à sa note : lente, donc visible, et assez lente pour agir sur la membrane. */
+    float place(int i, int m) const { const float p = voix[i].th[m] - voix[i].phase + ronde + i * .381966f; return p - std::floor(p); }
+
+    /** L'échange : chaque membre pèse sur la membrane là où il se trouve, et glisse vers les creux. */
+    void echanger(float fs) {
+        ronde += 2.f * r(RONDE) * r(RONDE) * BLOC / fs;
+        ronde -= std::floor(ronde);
+        membrane.empreinte = r(EMPREINTE);
+        membrane.alleger();
+        const float pente = r(PENTE) * r(PENTE);
+        for (int i = 0; i < VOIX; ++i) {
+            Voix& v = voix[i];
+            if (v.note < 0) continue;
+            float q = 1e-6f;
+            for (float p : v.poids) q += p;
+            const float hz = v.freq * (70.f * r(DESACCORD) * r(DESACCORD) + 45.f * r(ERRANCE) * r(ERRANCE)) * 5.8e-4f, force = std::min(12.f, pente * (5.f * hz + 1.5f));
+            for (int m = 0; m < ESSAIM; ++m) {
+                if (v.poids[m] < .01f) continue;
+                const float a = place(i, m);
+                float x, y;
+                if (membrane.empreinte > 0) { trajet(a, x, y); membrane.poser(x, y, v.env * v.poids[m] / q); }
+                float s = 0;
+                if (force > 0) {
+                    trajet(a + .02f, x, y);
+                    s = membrane.hauteur(x, y);
+                    trajet(a - .02f, x, y);
+                    s -= membrane.hauteur(x, y);
+                }
+                v.glisse[m] = -force * std::min(1.f, std::max(-1.f, 5.f * s));
+            }
+        }
     }
 
     /** Lit la hauteur le long du trajet, un par oreille, et en tire les formes d'onde. */
@@ -308,13 +348,10 @@ private:
 
     void montrer() {
         // positions relatives à la note, sur une ronde lente : on voit la colonie se disperser ou se regrouper
-        ronde += .0013f;
-        ronde -= std::floor(ronde);
         for (int i = 0; i < VOIX; ++i)
             for (int m = 0; m < ESSAIM; ++m) {
                 const Voix& v = voix[i];
-                float p = v.th[m] - v.phase + ronde + i * .381966f;
-                points[i * ESSAIM + m].store(v.note >= 0 && v.env > .01f && v.poids[m] > .3f ? p - std::floor(p) : -1.f, std::memory_order_relaxed);
+                points[i * ESSAIM + m].store(v.note >= 0 && v.env > .01f && v.poids[m] > .3f ? place(i, m) : -1.f, std::memory_order_relaxed);
             }
         for (int i = 0; i < NN; ++i) { image[i].store(membrane.u[i], std::memory_order_relaxed); imageRepos[i].store(membrane.repos[i], std::memory_order_relaxed); }
     }

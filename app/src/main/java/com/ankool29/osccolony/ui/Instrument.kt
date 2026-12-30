@@ -27,8 +27,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ankool29.osccolony.Moteur
+import com.ankool29.osccolony.modele.Comportement
 import com.ankool29.osccolony.modele.Groupe
 import com.ankool29.osccolony.modele.Reglage
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -44,6 +47,8 @@ class Etat {
     var geste by mutableIntStateOf(1)
     var octave by mutableIntStateOf(3)
     var onglet by mutableStateOf(Groupe.COLONIE)
+    /** Passage en cours vers un comportement ; toucher un bouton rotatif l'interrompt. */
+    var passage: Job? = null
     var tenir by mutableStateOf(false)
     var sonPret by mutableStateOf(true)
     fun regler(r: Reglage, x: Float) { valeurs[r.ordinal] = x.coerceIn(0f, 1f); Moteur.param(r.ordinal, valeurs[r.ordinal]) }
@@ -72,7 +77,9 @@ fun Instrument(e: Etat) {
                 }
             }
         }
-        Row(Modifier.fillMaxWidth()) { e.onglet.reglages.forEach { r -> key(r) { Potard(r, e, Modifier.weight(1f)) } } }
+        Row(Modifier.fillMaxWidth()) { e.onglet.reglages.forEach { r -> key(r) { Potard(r, e, Modifier.weight(1f)) } }
+            if (e.onglet == Groupe.ECHANGE) Comportement.entries.forEach { c -> BoutonComportement(c, e, Modifier.weight(1f)) }
+        }
         Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Petit("−", false, Modifier.width(48.dp), "Octave en dessous") { changerOctave(e, -1) }
             Text("Octave ${e.octave}", color = Encre, fontSize = 14.sp, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.width(74.dp))
@@ -115,6 +122,36 @@ private fun DrawScope.icone(i: Icone, c: Color) {
     }
 }
 
+@Composable
+private fun BoutonComportement(c: Comportement, e: Etat, m: Modifier) {
+    val portee = rememberCoroutineScope()
+    Column(m.padding(horizontal = 2.dp).semantics { contentDescription = c.nom }.clip(RoundedCornerShape(10.dp)).background(Creux).clickable {
+        e.passage?.cancel()
+        e.passage = portee.launch {
+            val depart = c.cible.keys.associateWith { e.valeurs[it.ordinal] }
+            val t0 = withFrameNanos { it }
+            while (true) {
+                val x = ((withFrameNanos { it } - t0) / 1.5e9f).coerceAtMost(1f); val s = x * x * (3 - 2 * x)
+                c.cible.forEach { (r, v) -> e.regler(r, depart.getValue(r) + s * (v - depart.getValue(r))) }
+                if (x >= 1f) break
+            }
+        }
+    }.padding(top = 6.dp, bottom = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(Modifier.size(34.dp)) {
+            // les lucioles : regroupées, en nuage, éparpillées
+            val points = when (c) {
+                Comportement.CALME -> listOf(.42f to .5f, .55f to .42f, .54f to .58f)
+                Comportement.ESSAIM -> listOf(.3f to .35f, .5f to .25f, .7f to .4f, .4f to .6f, .62f to .62f, .5f to .45f, .3f to .75f)
+                Comportement.PANIQUE -> listOf(.08f to .15f, .5f to .05f, .92f to .2f, .05f to .6f, .95f to .65f, .3f to .95f, .75f to .92f)
+            }
+            points.forEach { (x, y) -> val p = Offset(x * size.width, y * size.height)
+                if (c == Comportement.PANIQUE) drawLine(Abricot, center + (p - center) * .5f, center + (p - center) * .8f, 1.6.dp.toPx(), StrokeCap.Round)
+                drawCircle(Luciole, 2.6.dp.toPx(), p) }
+        }
+        Text(c.nom, color = Encre, fontSize = 12.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
 /** Glisser vers le haut ou le bas pour régler, toucher deux fois pour revenir au départ. */
 @Composable
 private fun Potard(r: Reglage, e: Etat, m: Modifier) {
@@ -123,7 +160,7 @@ private fun Potard(r: Reglage, e: Etat, m: Modifier) {
     val milieu = r == Reglage.ATTIRANCE
     Column(m.semantics { contentDescription = r.nom }
         .pointerInput(r) { detectTapGestures(onDoubleTap = { e.regler(r, r.depart) }) }
-        .pointerInput(r) { detectVerticalDragGestures({ tourne = true }, { tourne = false }, { tourne = false }) { c, d -> c.consume(); e.regler(r, e.valeurs[r.ordinal] - d / 190.dp.toPx()) } }, horizontalAlignment = Alignment.CenterHorizontally) {
+        .pointerInput(r) { detectVerticalDragGestures({ e.passage?.cancel(); tourne = true }, { tourne = false }, { tourne = false }) { c, d -> c.consume(); e.regler(r, e.valeurs[r.ordinal] - d / 190.dp.toPx()) } }, horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(Modifier.size(44.dp)) {
             val b = 4.dp.toPx(); val o = Offset(b, b); val t = Size(size.width - 2 * b, size.height - 2 * b)
             drawCircle(Creux, size.minDimension / 2 - b * 1.9f)

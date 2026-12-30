@@ -14,6 +14,18 @@ class Membrane {
 public:
     float u[NN] = {}, v[NN] = {}, repos[NN] = {};
     float tension = 0, rappel = 0, amorti = 0, vent = 0;  // 0..1
+    float poids[NN] = {}, empreinte = 0;                    // la colonie posée dessus : où, et avec quelle force
+
+    void alleger() { std::fill(poids, poids + NN, 0.f); }
+    void poser(float x, float y, float force) {  // appelée des dizaines de fois par bloc : un noyau sans exponentielle
+        const float cx = x * (N - 1), cy = y * (N - 1), R = 7.f;
+        const int x0 = std::max(1, (int)std::ceil(cx - R)), x1 = std::min(N - 2, (int)(cx + R)), y0 = std::max(1, (int)std::ceil(cy - R)), y1 = std::min(N - 2, (int)(cy + R));
+        for (int j = y0; j <= y1; ++j)
+            for (int i = x0; i <= x1; ++i) {
+                const float p = std::max(0.f, 1.f - ((i - cx) * (i - cx) + (j - cy) * (j - cy)) / (R * R));
+                poids[j * N + i] += force * p * p;
+            }
+    }
 
     void aplanir() { std::fill(repos, repos + NN, 0.f); }
     void hasard() {
@@ -38,6 +50,7 @@ public:
         const float w0 = 6.2832f * 6.f * rappel, k = w0 * w0 + .4f, fr = .12f * std::pow(180.f, amorti), visc = 1.5f + 40.f * amorti * amorti;
         for (int j = 0; j < DOIGTS; ++j)
             if (d[j].mode >= 2) bosse(repos, d[j].x, d[j].y, .045f + .03f * d[j].force, (d[j].mode == 2 ? -1.f : 1.f) * 1.8f * dt * pas * d[j].force);
+        const float kp = 3200.f * empreinte * empreinte * (1.f + 5.f * tension * tension);
         if (vent > 0) souffler(dt * pas);
         for (int s = 0; s < pas; ++s) {
             for (int y = 1; y < N - 1; ++y)
@@ -46,7 +59,8 @@ public:
                     const float e = u[i] - repos[i];
                     const float lap = (u[i - 1] - repos[i - 1]) + (u[i + 1] - repos[i + 1]) + (u[i - N] - repos[i - N]) + (u[i + N] - repos[i + N]) - 4.f * e;
                     const float lv = v[i - 1] + v[i + 1] + v[i - N] + v[i + N] - 4.f * v[i];
-                    a[i] = c2 * lap - k * e - fr * v[i] + visc * lv + (vent > 0 ? air[i] : 0.f);
+                    a[i] = c2 * lap - k * e - fr * v[i] + visc * lv + (vent > 0 ? air[i] : 0.f)
+                           - (kp > 0 ? std::min(1.5f, poids[i]) * (kp * (u[i] + .9f) + 25.f * v[i]) : 0.f);
                 }
             for (int j = 0; j < DOIGTS; ++j)
                 if (d[j].mode == 1) appuyer(d[j]);
