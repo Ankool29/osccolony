@@ -40,8 +40,6 @@ public class FormeActivity extends Activity {
         super.onCreate(etat);
         cadre = new FrameLayout(this);
         couleur("#b9772f");
-        web = new WebView(this);
-        web.setBackgroundColor(Color.TRANSPARENT);
         float d = getResources().getDisplayMetrics().density;
         android.widget.TextView retour = new android.widget.TextView(this);
         retour.setText("‹  Accueil");
@@ -51,9 +49,6 @@ public class FormeActivity extends Activity {
         retour.setPadding((int) (16 * d), 0, (int) (24 * d), 0);
         retour.setOnClickListener(v -> finish());
         cadre.addView(retour, new FrameLayout.LayoutParams(-2, (int) (44 * d)));
-        FrameLayout.LayoutParams place = new FrameLayout.LayoutParams(-1, -1);
-        place.topMargin = (int) (44 * d);
-        cadre.addView(web, place);
         setContentView(cadre);
         // sous Android 15, l'app passe sous les barres du système : on laisse leur place
         cadre.setOnApplyWindowInsetsListener((v, w) -> {
@@ -64,6 +59,16 @@ public class FormeActivity extends Activity {
             return w;
         });
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        // la page se charge une fois l'écran affiché : le retour marche tout de suite
+        cadre.post(() -> { if (!isDestroyed()) charger(etat); });
+    }
+
+    private void charger(Bundle etat) {
+        web = new WebView(this);
+        web.setBackgroundColor(Color.TRANSPARENT);
+        FrameLayout.LayoutParams place = new FrameLayout.LayoutParams(-1, -1);
+        place.topMargin = (int) (44 * getResources().getDisplayMetrics().density);
+        cadre.addView(web, place);
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
         WebSettings r = web.getSettings();
         r.setJavaScriptEnabled(true);
@@ -78,7 +83,14 @@ public class FormeActivity extends Activity {
         if (etat == null || web.restoreState(etat) == null) web.loadUrl("https://" + HOTE + "/index.html");
     }
 
-    void couleur(String c) { try { cadre.setBackgroundColor(Color.parseColor(c)); } catch (IllegalArgumentException ignore) { } }
+    void couleur(String c) {
+        try {
+            int k = Color.parseColor(c);
+            cadre.setBackgroundColor(k);
+            getWindow().setStatusBarColor(k);
+            getWindow().setNavigationBarColor(k);
+        } catch (IllegalArgumentException ignore) { }
+    }
 
     /** Sert les fichiers de l'application à la page ; tout le reste est refusé. */
     private class Fichiers extends WebViewClient {
@@ -133,9 +145,9 @@ public class FormeActivity extends Activity {
         ValueCallback<Uri[]> r = attente; attente = null;
         r.onReceiveValue(res == RESULT_OK && d != null && d.getData() != null ? new Uri[]{d.getData()} : null);
     }
-    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); web.saveState(b); }
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); if (web != null) web.saveState(b); }
     // Retour : ferme la fenêtre ouverte dans la page, sinon met l'application en arrière-plan.
     // la page ferme d'abord ses propres fenêtres, puis on revient à l'accueil
-    @Override public void onBackPressed() { web.evaluateJavascript("!!(window.__retour&&__retour())", v -> { if (!"true".equals(v)) finish(); }); }
-    @Override protected void onDestroy() { cadre.removeAllViews(); web.destroy(); super.onDestroy(); }
+    @Override public void onBackPressed() { if (web == null) { finish(); return; } web.evaluateJavascript("!!(window.__retour&&__retour())", v -> { if (!"true".equals(v)) finish(); }); }
+    @Override protected void onDestroy() { cadre.removeAllViews(); if (web != null) web.destroy(); super.onDestroy(); }
 }

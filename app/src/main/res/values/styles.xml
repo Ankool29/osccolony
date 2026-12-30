@@ -5,4 +5,8 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+    <style name="Theme.Forme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/bronze</item>
+    </style>
+    <color name="bronze">#B9772F</color>
 </resources>
