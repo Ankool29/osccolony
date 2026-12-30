@@ -10,7 +10,12 @@
     X(LARGEUR, .30f) \
     X(ATTAQUE, .15f) \
     X(RELACHE, .45f) \
-    X(VOLUME, .70f)
+    X(VOLUME, .70f) \
+    X(NOMBRE, .45f) \
+    X(DESACCORD, .35f) \
+    X(ATTIRANCE, .50f) \
+    X(ERRANCE, .20f) \
+    X(CLANS, .0f)
 enum Reglage {
 #define X(n, d) n,
     COL_REGLAGES(X)

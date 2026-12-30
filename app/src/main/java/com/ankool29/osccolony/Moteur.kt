@@ -5,7 +5,8 @@ object Moteur {
     init { System.loadLibrary("osccolony") }
 
     const val COTE = 64
-    const val VOIX = 10
+    const val ESSAIM = 12
+    const val POINTS = 10 * ESSAIM
     const val DOIGTS = 10
 
     external fun demarrer(): Boolean

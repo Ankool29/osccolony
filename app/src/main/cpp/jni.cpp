@@ -102,10 +102,10 @@ JNI(void, tenir)(JNIEnv*, jobject, jboolean oui) { gMoteur.tenir(oui); }
 JNI(void, ordre)(JNIEnv*, jobject, jint o) { gMoteur.ordre(o); }
 JNI(void, doigt)(JNIEnv*, jobject, jint j, jint mode, jfloat x, jfloat y, jfloat force) { gMoteur.doigt(j, mode, x, y, force); }
 JNI(void, vue)(JNIEnv* env, jobject, jfloatArray u, jfloatArray p) {
-    float a[col::NN], b[col::VOIX];
+    float a[col::NN], b[col::POINTS];
     gMoteur.vue(a, b);
     env->SetFloatArrayRegion(u, 0, col::NN, a);
-    env->SetFloatArrayRegion(p, 0, col::VOIX, b);
+    env->SetFloatArrayRegion(p, 0, col::POINTS, b);
 }
 JNI(void, lireRepos)(JNIEnv* env, jobject, jfloatArray t) { float a[col::NN]; gMoteur.lireRepos(a); env->SetFloatArrayRegion(t, 0, col::NN, a); }
 JNI(jboolean, chargerRepos)(JNIEnv* env, jobject, jfloatArray t) { float a[col::NN]; env->GetFloatArrayRegion(t, 0, col::NN, a); return gMoteur.chargerRepos(a); }

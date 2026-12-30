@@ -36,10 +36,12 @@ private val TEINTES = IntArray(256).also { t ->
     }
 }
 
+private val LUCIOLES = listOf(Luciole, Color(0xFF7DE8E0), Color(0xFFFFC94D), Color(0xFFFF8FA8), Color(0xFFB7A6FF))
+
 @Composable
 fun VueMembrane(e: Etat, m: Modifier) {
     val u = remember { FloatArray(N * N) }
-    val pos = remember { FloatArray(Moteur.VOIX) }
+    val pos = remember { FloatArray(Moteur.POINTS) }
     val px = remember { IntArray(IMG * IMG) }
     val bmp = remember { Bitmap.createBitmap(IMG, IMG, Bitmap.Config.ARGB_8888) }
     val image = remember { bmp.asImageBitmap() }
@@ -84,8 +86,14 @@ fun VueMembrane(e: Etat, m: Modifier) {
         val joue = pos.any { it >= 0 }
         drawPath(trajet, Luciole.copy(alpha = if (joue) .28f else .12f), style = Stroke(7.dp.toPx()))
         drawPath(trajet, Luciole.copy(alpha = if (joue) .95f else .55f), style = Stroke(1.6.dp.toPx()))
-        // une luciole par note : sa vraie vitesse serait invisible, elle avance donc par sauts
-        pos.forEach { if (it >= 0) { val p = point(it * 6.2831855f); drawCircle(Luciole.copy(alpha = .3f), 9.dp.toPx(), p); drawCircle(Color.White, 3.2.dp.toPx(), p) } }
+        // une luciole par membre, une couleur par colonie ; groupées, leurs halos s'additionnent
+        pos.forEachIndexed { i, v ->
+            if (v >= 0) {
+                val p = point(v * 6.2831855f); val c = LUCIOLES[(i / Moteur.ESSAIM) % LUCIOLES.size]
+                drawCircle(c.copy(alpha = .22f), 10.dp.toPx(), p, blendMode = BlendMode.Plus)
+                drawCircle(c, 4.dp.toPx(), p); drawCircle(Color.White, 2.dp.toPx(), p)
+            }
+        }
     }
 }
 

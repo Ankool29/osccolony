@@ -7,7 +7,7 @@
 #include "params.h"
 
 namespace col {
-constexpr int T = 512, NIV = 8, BLOC = 128, VOIX = 10;
+constexpr int T = 512, NIV = 8, BLOC = 128, VOIX = 10, ESSAIM = 12, POINTS = VOIX * ESSAIM, PAS = 32;
 using Cplx = std::complex<float>;
 
 inline void fft(Cplx* x, const Cplx* w, bool inverse) {  // T points
@@ -43,6 +43,9 @@ struct Voix {
     bool tenue = false;
     float freq = 0, phase = 0, env = 0;
     uint32_t age = 0;
+    // la colonie de cette note
+    float th[ESSAIM] = {}, ecart[ESSAIM] = {}, humeur[ESSAIM] = {}, inc[ESSAIM] = {}, poids[ESSAIM] = {};
+    float unisson = 0, gain = 1;
 };
 
 class Moteur {
@@ -74,7 +77,7 @@ public:
     }
     void tenir(bool oui) { tenu.store(oui, std::memory_order_relaxed); }
     void ordre(int o) { action.store(o, std::memory_order_release); }  // 1 aplanir, 2 hasard, 3 tout lâcher
-    void vue(float* u, float* pos) const { for (int i = 0; i < NN; ++i) u[i] = image[i].load(std::memory_order_relaxed); for (int i = 0; i < VOIX; ++i) pos[i] = points[i].load(std::memory_order_relaxed); }
+    void vue(float* u, float* pos) const { for (int i = 0; i < NN; ++i) u[i] = image[i].load(std::memory_order_relaxed); for (int i = 0; i < POINTS; ++i) pos[i] = points[i].load(std::memory_order_relaxed); }
     void lireRepos(float* r) const { for (int i = 0; i < NN; ++i) r[i] = imageRepos[i].load(std::memory_order_relaxed); }
     bool chargerRepos(const float* r) {
         if (charge.load(std::memory_order_acquire)) return false;
@@ -85,25 +88,54 @@ public:
 
     // ---- fil audio ----
     void rendre(float* sortie, int n, float fs) {
-        for (int i = 0; i < n; ++i) {
+        for (int i = 0; i < n;) {
             if (reste == 0) bloc(fs);
-            const float k = 1.f - (float)reste / BLOC;
-            float g = 0, d = 0;
-            for (auto& v : voix) {
+            if (reste % PAS == 0) for (auto& v : voix) if (v.note >= 0) ecouter(v, fs);
+            const int l = std::min(n - i, (reste - 1) % PAS + 1);
+            float g[PAS] = {}, d[PAS] = {};
+            const float k0 = 1.f - (float)reste / BLOC;
+            for (int j = 0; j < VOIX; ++j) {
+                Voix& v = voix[j];
                 if (v.note < 0) continue;
-                v.env += (v.tenue ? 1.f - v.env : -v.env) * (v.tenue ? ka : kr);
-                if (!v.tenue && v.env < 2e-5f) { v.note = -1; continue; }
-                v.phase += v.freq / fs;
-                v.phase -= (int)v.phase;
-                const float p = v.phase * T;
-                g += v.env * son(0, v, p, k);
-                d += v.env * son(1, v, p, k);
+                float a[PAS] = {}, b[PAS] = {};
+                for (int m = 0; m < ESSAIM; ++m) {
+                    if (v.poids[m] < 1e-4f) continue;
+                    // les membres se répartissent de gauche à droite
+                    const float pan = .5f + .5f * largeur * (m & 1 ? -1.f : 1.f) * (float)(m / 2 + 1) / (ESSAIM / 2), pg = v.poids[m] * std::sqrt(2.f * (1.f - pan)), pd = v.poids[m] * std::sqrt(2.f * pan);
+                    float th = v.th[m];
+                    for (int x = 0; x < l; ++x) {
+                        th += v.inc[m];
+                        th -= std::floor(th);
+                        const float p = th * T, k = k0 + (float)x / BLOC;
+                        const float ga = Onde::lire(formes[j][0][0], p), gb = Onde::lire(formes[j][1][0], p), da = Onde::lire(formes[j][0][1], p), db = Onde::lire(formes[j][1][1], p);
+                        a[x] += pg * (ga + k * (gb - ga));
+                        b[x] += pd * (da + k * (db - da));
+                    }
+                    v.th[m] = th;
+                }
+                for (int x = 0; x < l; ++x) {
+                    v.env += (v.tenue ? 1.f - v.env : -v.env) * (v.tenue ? ka : kr);
+                    v.gain += .001f * (v.unisson - v.gain);  // voir ecouter()
+                    g[x] += v.env * v.gain * a[x];
+                    d[x] += v.env * v.gain * b[x];
+                }
+                v.phase += v.freq / fs * l;
+                v.phase -= std::floor(v.phase);
+                if (!v.tenue && v.env < 2e-5f) v.note = -1;
             }
-            vol += .002f * (volCible - vol);
-            sortie[2 * i] = borne(g * vol);
-            sortie[2 * i + 1] = borne(d * vol);
-            --reste;
+            for (int x = 0; x < l; ++x) {
+                vol += .002f * (volCible - vol);
+                sortie[2 * (i + x)] = borne(g[x] * vol);
+                sortie[2 * (i + x) + 1] = borne(d[x] * vol);
+            }
+            i += l;
+            reste -= l;
         }
+    }
+    /** Accord de la colonie jouant cette note : 0 dispersée, 1 parfaitement ensemble (h = 2 : en deux clans). */
+    float accord(int note, int h = 1) const {
+        for (auto& v : voix) if (v.note == note) { float c = 0, z = 0, q = 0; for (int m = 0; m < ESSAIM; ++m) { c += v.poids[m] * std::cos(6.2831853f * h * v.th[m]); z += v.poids[m] * std::sin(6.2831853f * h * v.th[m]); q += v.poids[m]; } return std::hypot(c, z) / q; }
+        return 0;
     }
     Membrane membrane;
 
@@ -114,7 +146,7 @@ private:
 #undef X
     };
     static constexpr int FILE_N = 128;
-    std::atomic<float> reglages[NB_REGLAGES], dx[DOIGTS] = {}, dy[DOIGTS] = {}, df[DOIGTS] = {}, image[NN] = {}, imageRepos[NN] = {}, points[VOIX] = {};
+    std::atomic<float> reglages[NB_REGLAGES], dx[DOIGTS] = {}, dy[DOIGTS] = {}, df[DOIGTS] = {}, image[NN] = {}, imageRepos[NN] = {}, points[POINTS] = {};
     std::atomic<int> dm[DOIGTS] = {}, ecrit{0}, lu{0}, action{0};
     std::atomic<bool> tenu{false}, charge{false};
     int file[FILE_N] = {};
@@ -126,19 +158,77 @@ private:
     Onde ondes[2][2];  // [côté][ancienne, nouvelle]
     int neuve = 0, reste = 0, images = 0;
     float niveau = 1, vol = 0, volCible = 0, ka = .01f, kr = .001f, lisseRayon = .6f, lissePetales = 0;
-    int niv[VOIX] = {};
-    float fondu[VOIX] = {};
+    float formes[VOIX][2][2][T + 4] = {};  // [voix][ancienne, nouvelle][côté] : déjà adaptées à la hauteur
+    float largeur = .3f, ronde = 0;
+    uint32_t graine = 77;
 
     float r(int i) const { return reglages[i].load(std::memory_order_relaxed); }
     static float borne(float x) { return std::tanh(x); }
 
-    float son(int cote, const Voix& v, float p, float k) const {
-        const int i = (int)(&v - voix), n = niv[i], m = std::min(NIV - 1, n + 1);
-        const Onde &a = ondes[cote][neuve ^ 1], &b = ondes[cote][neuve];
-        const float q = fondu[i];
-        const float x = Onde::lire(a.t[n], p) * (1 - q) + (q > 0 ? Onde::lire(a.t[m], p) * q : 0.f);
-        const float y = Onde::lire(b.t[n], p) * (1 - q) + (q > 0 ? Onde::lire(b.t[m], p) * q : 0.f);
-        return x + k * (y - x);
+    float alea() { graine = graine * 1664525u + 1013904223u; return (float)(graine >> 8) / 8388608.f - 1.f; }
+
+    /** Un membre de rang m est présent selon la taille de colonie voulue (fondu entre deux tailles). */
+    float presence(int m) const { return std::min(1.f, std::max(0.f, 1.f + r(NOMBRE) * (ESSAIM - 1) - m)); }
+
+    void naitre(Voix& v) {
+        // désaccords répartis régulièrement, puis mélangés pour que gauche et droite s'équilibrent
+        for (int m = 0; m < ESSAIM; ++m) {
+            v.ecart[m] = m == 0 ? 0.f : (m & 1 ? -1.f : 1.f) * (.25f + .75f * (float)((m * 5) % ESSAIM) / (ESSAIM - 1)) + .08f * alea();
+            v.humeur[m] = 0;
+            v.th[m] = m == 0 ? 0.f : .12f * alea();
+            v.th[m] -= std::floor(v.th[m]);
+            v.poids[m] = presence(m);
+        }
+        v.unisson = v.gain = .5f;
+    }
+
+    /** Modèle de Kuramoto : chacun garde son allure propre, mais se laisse tirer vers la phase moyenne du groupe (ou s'en écarte). */
+    void ecouter(Voix& v, float fs) {
+        const float a = 2.f * r(ATTIRANCE) - 1.f, x = r(DESACCORD), e = r(ERRANCE), dt = PAS / fs;
+        const float cents = 70.f * x * x, flou = 45.f * e * e;
+        const int h = 1 + (int)(r(CLANS) * 3.f + .5f);  // en h clans : l'attirance vise h points du cercle au lieu d'un
+        float c[ESSAIM], z[ESSAIM], C = 0, Z = 0, q = 0, C1 = 0, Z1 = 0;
+        for (int m = 0; m < ESSAIM; ++m) {
+            v.poids[m] += .02f * (presence(m) - v.poids[m]);
+            const float t = 6.2831853f * v.th[m], p = v.poids[m];
+            c[m] = std::cos(h * t);
+            z[m] = std::sin(h * t);
+            C += p * c[m];
+            Z += p * z[m];
+            C1 += p * (h == 1 ? c[m] : std::cos(t));
+            Z1 += p * (h == 1 ? z[m] : std::sin(t));
+            q += p;
+        }
+        C /= q;
+        Z /= q;
+        // force proportionnelle à la dispersion : le groupe bascule vers les deux tiers du bouton, à toutes les hauteurs
+        const float hz = v.freq * (cents + flou) * 5.8e-4f, zone = std::max(0.f, std::fabs(a) - .04f) / .96f;
+        const float k = std::min(.5f / dt / 6.2831853f, zone * zone * (4.f * hz + .8f)) * (a < 0 ? -1.f : 1.f) / h;
+        float d[ESSAIM], centre = 0;
+        for (int m = 0; m < ESSAIM; ++m) {
+            v.humeur[m] += dt * 3.f * -v.humeur[m] + std::sqrt(dt * 6.f) * 1.2f * alea();
+            d[m] = cents * v.ecart[m] + flou * std::min(2.f, std::max(-2.f, v.humeur[m]));
+            centre += v.poids[m] * d[m] / q;
+        }
+        for (int m = 0; m < ESSAIM; ++m) {
+            const float f = v.freq * std::exp2((d[m] - centre) / 1200.f);  // la colonie reste centrée sur la note
+            v.inc[m] = (f + k * (Z * c[m] - C * z[m])) / fs;  // Z c - C z = r sin(psi - theta)
+        }
+        // ensemble, la colonie est plus forte : on en garde une partie seulement
+        const float ens = std::hypot(C1, Z1) / q, s = std::sqrt(q);
+        v.unisson = 1.f / (s * (1.f + (s - 1.f) * .7f * ens));
+    }
+
+    /** Prépare pour une voix les deux formes d'onde entre lesquelles elle glisse pendant ce bloc. */
+    void preparer(int i, float fs) {
+        const float lv = std::log2(std::max(1e-6f, 128.f * voix[i].freq * 1.05f / (.45f * fs))), c = std::ceil(lv);
+        const int n = std::min(NIV - 1, std::max(0, (int)c)), m = std::min(NIV - 1, n + 1);
+        const float q = lv <= -1 ? 0.f : std::min(1.f, std::max(0.f, lv - (c - 1)));
+        for (int a = 0; a < 2; ++a)
+            for (int k = 0; k < 2; ++k) {
+                const Onde& o = ondes[k][a ? neuve : neuve ^ 1];
+                for (int x = 0; x < T + 4; ++x) formes[i][a][k][x] = o.t[n][x] + q * (o.t[m][x] - o.t[n][x]);
+            }
     }
 
     void jouer(int n, bool on) {
@@ -147,7 +237,7 @@ private:
         if (!on) return;
         Voix* c = nullptr;
         for (auto& v : voix) if (v.note == n) c = &v;
-        if (!c) for (auto& v : voix) if (v.note < 0) { c = &v; c->phase = 0; c->env = 0; break; }
+        if (!c) for (auto& v : voix) if (v.note < 0) { c = &v; c->phase = 0; c->env = 0; naitre(v); break; }
         if (!c) { c = &voix[0]; for (auto& v : voix) if ((v.tenue ? 1 : 0) < (c->tenue ? 1 : 0) || (v.tenue == c->tenue && v.age < c->age)) c = &v; }
         c->note = n;
         c->tenue = true;
@@ -182,14 +272,10 @@ private:
         volCible = 1.1f * r(VOLUME) * r(VOLUME);
         lisseRayon += .05f * (r(RAYON) - lisseRayon);
         lissePetales += .05f * (r(PETALES) - lissePetales);
-        for (int i = 0; i < VOIX; ++i) {
-            const float lv = std::log2(std::max(1e-6f, 128.f * voix[i].freq / (.45f * fs))), c = std::ceil(lv);
-            niv[i] = std::min(NIV - 1, std::max(0, (int)c));
-            fondu[i] = lv <= -1 ? 0.f : std::min(1.f, std::max(0.f, lv - (c - 1)));
-            points[i].store(voix[i].note >= 0 && voix[i].env > .01f ? voix[i].phase : -1.f, std::memory_order_relaxed);
-        }
+        largeur += .05f * (r(LARGEUR) - largeur);
         neuve ^= 1;
-        scanner(r(LARGEUR));
+        scanner(largeur);
+        for (int i = 0; i < VOIX; ++i) if (voix[i].note >= 0) preparer(i, fs);
         if (++images >= 5) { images = 0; montrer(); }
     }
 
@@ -220,6 +306,17 @@ private:
         }
     }
 
-    void montrer() { for (int i = 0; i < NN; ++i) { image[i].store(membrane.u[i], std::memory_order_relaxed); imageRepos[i].store(membrane.repos[i], std::memory_order_relaxed); } }
+    void montrer() {
+        // positions relatives à la note, sur une ronde lente : on voit la colonie se disperser ou se regrouper
+        ronde += .0013f;
+        ronde -= std::floor(ronde);
+        for (int i = 0; i < VOIX; ++i)
+            for (int m = 0; m < ESSAIM; ++m) {
+                const Voix& v = voix[i];
+                float p = v.th[m] - v.phase + ronde + i * .381966f;
+                points[i * ESSAIM + m].store(v.note >= 0 && v.env > .01f && v.poids[m] > .3f ? p - std::floor(p) : -1.f, std::memory_order_relaxed);
+            }
+        for (int i = 0; i < NN; ++i) { image[i].store(membrane.u[i], std::memory_order_relaxed); imageRepos[i].store(membrane.repos[i], std::memory_order_relaxed); }
+    }
 };
 }  // namespace col

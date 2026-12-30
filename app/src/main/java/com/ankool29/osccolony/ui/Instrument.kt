@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ankool29.osccolony.Moteur
+import com.ankool29.osccolony.modele.Groupe
 import com.ankool29.osccolony.modele.Reglage
 import kotlin.math.cos
 import kotlin.math.sin
@@ -42,6 +43,7 @@ class Etat {
     val valeurs = mutableStateListOf<Float>().apply { addAll(Reglage.entries.map { it.depart }) }
     var geste by mutableIntStateOf(1)
     var octave by mutableIntStateOf(3)
+    var onglet by mutableStateOf(Groupe.COLONIE)
     var tenir by mutableStateOf(false)
     var sonPret by mutableStateOf(true)
     fun regler(r: Reglage, x: Float) { valeurs[r.ordinal] = x.coerceIn(0f, 1f); Moteur.param(r.ordinal, valeurs[r.ordinal]) }
@@ -62,9 +64,15 @@ fun Instrument(e: Etat) {
             Bouton("Aplanir", Icone.APLANIR, false, Modifier.weight(1f)) { Moteur.ordre(1) }
             Bouton("Hasard", Icone.HASARD, false, Modifier.weight(1f)) { Moteur.ordre(2) }
         }
-        Reglage.entries.chunked(5).forEach { rang ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) { rang.forEach { Potard(it, e, Modifier.weight(1f)) } }
+        Row(Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(10.dp)).background(Creux).padding(3.dp)) {
+            Groupe.entries.forEach { g ->
+                val actif = g == e.onglet
+                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(if (actif) Encre else Creux).clickable { e.onglet = g }, contentAlignment = Alignment.Center) {
+                    Text(g.nom, color = if (actif) Fond else Doux, fontSize = 14.sp, maxLines = 1)
+                }
+            }
         }
+        Row(Modifier.fillMaxWidth()) { e.onglet.reglages.forEach { r -> key(r) { Potard(r, e, Modifier.weight(1f)) } } }
         Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Petit("−", false, Modifier.width(48.dp), "Octave en dessous") { changerOctave(e, -1) }
             Text("Octave ${e.octave}", color = Encre, fontSize = 14.sp, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.width(74.dp))
@@ -111,17 +119,19 @@ private fun DrawScope.icone(i: Icone, c: Color) {
 @Composable
 private fun Potard(r: Reglage, e: Etat, m: Modifier) {
     val v = e.valeurs[r.ordinal]
+    var tourne by remember { mutableStateOf(false) }
+    val milieu = r == Reglage.ATTIRANCE
     Column(m.semantics { contentDescription = r.nom }
         .pointerInput(r) { detectTapGestures(onDoubleTap = { e.regler(r, r.depart) }) }
-        .pointerInput(r) { detectVerticalDragGestures { c, d -> c.consume(); e.regler(r, e.valeurs[r.ordinal] - d / 190.dp.toPx()) } }, horizontalAlignment = Alignment.CenterHorizontally) {
+        .pointerInput(r) { detectVerticalDragGestures({ tourne = true }, { tourne = false }, { tourne = false }) { c, d -> c.consume(); e.regler(r, e.valeurs[r.ordinal] - d / 190.dp.toPx()) } }, horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(Modifier.size(44.dp)) {
             val b = 4.dp.toPx(); val o = Offset(b, b); val t = Size(size.width - 2 * b, size.height - 2 * b)
             drawCircle(Creux, size.minDimension / 2 - b * 1.9f)
             drawArc(Creux, 135f, 270f, false, o, t, style = Stroke(b, cap = StrokeCap.Round))
-            if (v > .004f) drawArc(Abricot, 135f, 270f * v, false, o, t, style = Stroke(b, cap = StrokeCap.Round))
+            if (milieu || v > .004f) drawArc(if (milieu && v > .52f) Luciole else Abricot, if (milieu) 270f else 135f, 270f * (if (milieu) v - .5f else v), false, o, t, style = Stroke(b, cap = StrokeCap.Round))
             val a = Math.toRadians(135.0 + 270 * v); val ray = size.minDimension / 2 - b * 2.6f
             drawLine(Encre, center + Offset((cos(a) * ray * .45f).toFloat(), (sin(a) * ray * .45f).toFloat()), center + Offset((cos(a) * ray).toFloat(), (sin(a) * ray).toFloat()), 2.4.dp.toPx(), StrokeCap.Round)
         }
-        Text(r.nom, color = Doux, fontSize = 13.sp, maxLines = 1)
+        Text(if (tourne) r.lire(v) else r.nom, color = if (tourne) Encre else Doux, fontSize = 12.sp, maxLines = 1, softWrap = false)
     }
 }
