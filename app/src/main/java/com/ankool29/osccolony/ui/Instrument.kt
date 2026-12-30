@@ -3,8 +3,6 @@ package com.ankool29.osccolony.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -19,7 +17,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -34,10 +31,7 @@ import com.ankool29.osccolony.modele.Groupe
 import com.ankool29.osccolony.modele.Reglage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.cos
-import kotlin.math.sin
 import kotlin.random.Random
 
 val Fond = Color(0xFF1B1228)
@@ -68,31 +62,23 @@ class Etat {
 }
 
 @Composable
-fun Instrument(e: Etat, boite: Boite, rec: VueRec) {
+fun Instrument(e: Etat, boite: Boite, rec: VueRec, retour: () -> Unit) {
     val portee = rememberCoroutineScope()
     var sons by remember { mutableStateOf(false) }
     if (sons) FenetreSons(e, boite) { sons = false }
-    LaunchedEffect(rec.message) { if (rec.message != null) e.annonce = rec.message }
-    LaunchedEffect(e.annonce) { if (e.annonce != null) { delay(if (rec.peutEnvoyer && e.annonce == rec.message) 12000 else 5000); e.annonce = null } }
     fun sculpter(f: (Int) -> FloatArray) { portee.launch(Dispatchers.Default) { Moteur.sculpter(f(Moteur.COTE * Moteur.COTE)) } }
     Column(Modifier.fillMaxSize().background(Fond).safeDrawingPadding().padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Accueil(retour)
             Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(Creux).clickable { sons = true }.padding(horizontal = 12.dp).semantics { contentDescription = "Sons" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Canvas(Modifier.size(18.dp, 14.dp)) { for (k in 0..2) { val y = size.height * (.1f + .4f * k); drawCircle(Abricot, 1.6.dp.toPx(), Offset(1.6.dp.toPx(), y)); drawLine(Encre, Offset(size.width * .32f, y), Offset(size.width, y), 1.8.dp.toPx(), StrokeCap.Round) } }
                 Text(e.nomSon ?: "Sons", color = Encre, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
-            Row(Modifier.width(132.dp).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(if (rec.enCours) Rouge else Creux).clickable { rec.basculer() }.semantics { contentDescription = "Enregistrer" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-                Canvas(Modifier.size(13.dp)) { if (rec.enCours) drawRect(Encre) else drawCircle(Rouge) }
-                Text(if (rec.enCours) "%d:%02d".format(rec.secondes / 60, rec.secondes % 60) else "Enregistrer", color = Encre, fontSize = 14.sp, maxLines = 1)
-            }
+            BoutonRec(rec)
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             VueMembrane(e, Modifier.aspectRatio(1f))
-            val texte = if (!e.sonPret) "Le son n'a pas démarré. Ferme puis relance l'app." else e.annonce
-            if (texte != null) Row(Modifier.align(Alignment.BottomCenter).padding(10.dp).clip(RoundedCornerShape(12.dp)).background(Fond.copy(alpha = .92f)).padding(start = 14.dp, end = 8.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(texte, color = Encre, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 3, modifier = Modifier.weight(1f, fill = false).padding(vertical = 8.dp))
-                if (rec.peutEnvoyer && texte == rec.message) Box(Modifier.height(36.dp)) { Petit("Envoyer", true, Modifier.width(84.dp), "Envoyer le WAV") { rec.envoyer() } }
-            }
+            Annonce(if (!e.sonPret) "Le son n'a pas démarré. Ferme puis relance l'app." else e.annonce, rec, { e.annonce = it })
         }
         Row(Modifier.fillMaxWidth().height(50.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Bouton("Pousser", Icone.POUSSER, e.geste == 1, Modifier.weight(1f)) { e.geste = 1 }
@@ -104,15 +90,8 @@ fun Instrument(e: Etat, boite: Boite, rec: VueRec) {
         }
         val photo = e.photo
         if (photo != null) PanneauPhoto(e, photo, Modifier.fillMaxWidth().height(186.dp)) else {
-        Row(Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(10.dp)).background(Creux).padding(3.dp)) {
-            Groupe.entries.forEach { g ->
-                val actif = g == e.onglet
-                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(if (actif) Encre else Creux).clickable { e.onglet = g }, contentAlignment = Alignment.Center) {
-                    Text(g.nom, color = if (actif) Fond else Doux, fontSize = 14.sp, maxLines = 1)
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth()) { e.onglet.reglages.forEach { r -> key(r) { Potard(r, e, Modifier.weight(1f)) } }
+        Onglets(Groupe.entries.map { it.nom }, e.onglet.ordinal) { e.onglet = Groupe.entries[it] }
+        Row(Modifier.fillMaxWidth()) { e.onglet.reglages.forEach { r -> key(r) { Rotatif(r.nom, e.valeurs[r.ordinal], r.depart, r == Reglage.ATTIRANCE, r::lire, Modifier.weight(1f), { e.passage?.cancel() }) { e.regler(r, it) } } }
             if (e.onglet == Groupe.ECHANGE) Comportement.entries.forEach { c -> BoutonComportement(c, e, Modifier.weight(1f)) }
         }
         }
@@ -138,13 +117,7 @@ internal fun Petit(t: String, actif: Boolean, m: Modifier, description: String, 
 private enum class Icone { POUSSER, CREUSER, BOMBER, APLANIR, HASARD, PHOTO }
 
 @Composable
-private fun Bouton(t: String, i: Icone, actif: Boolean, m: Modifier, action: () -> Unit) {
-    val c = if (actif) Fond else Encre
-    Column(m.fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(if (actif) Abricot else Creux).clickable(onClick = action), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Canvas(Modifier.size(26.dp, 18.dp)) { icone(i, c) }
-        Text(t, color = c, fontSize = 12.sp, maxLines = 1)
-    }
-}
+private fun Bouton(t: String, i: Icone, actif: Boolean, m: Modifier, action: () -> Unit) = Bouton(t, actif, m, { icone(i, it) }, action)
 
 private fun DrawScope.icone(i: Icone, c: Color) {
     val w = size.width; val h = size.height; val s = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round)
@@ -186,26 +159,5 @@ private fun BoutonComportement(c: Comportement, e: Etat, m: Modifier) {
                 drawCircle(Luciole, 2.6.dp.toPx(), p) }
         }
         Text(c.nom, color = Encre, fontSize = 12.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 4.dp))
-    }
-}
-
-/** Glisser vers le haut ou le bas pour régler, toucher deux fois pour revenir au départ. */
-@Composable
-private fun Potard(r: Reglage, e: Etat, m: Modifier) {
-    val v = e.valeurs[r.ordinal]
-    var tourne by remember { mutableStateOf(false) }
-    val milieu = r == Reglage.ATTIRANCE
-    Column(m.semantics { contentDescription = r.nom }
-        .pointerInput(r) { detectTapGestures(onDoubleTap = { e.regler(r, r.depart) }) }
-        .pointerInput(r) { detectVerticalDragGestures({ e.passage?.cancel(); tourne = true }, { tourne = false }, { tourne = false }) { c, d -> c.consume(); e.regler(r, e.valeurs[r.ordinal] - d / 190.dp.toPx()) } }, horizontalAlignment = Alignment.CenterHorizontally) {
-        Canvas(Modifier.size(44.dp)) {
-            val b = 4.dp.toPx(); val o = Offset(b, b); val t = Size(size.width - 2 * b, size.height - 2 * b)
-            drawCircle(Creux, size.minDimension / 2 - b * 1.9f)
-            drawArc(Creux, 135f, 270f, false, o, t, style = Stroke(b, cap = StrokeCap.Round))
-            if (milieu || v > .004f) drawArc(if (milieu && v > .52f) Luciole else Abricot, if (milieu) 270f else 135f, 270f * (if (milieu) v - .5f else v), false, o, t, style = Stroke(b, cap = StrokeCap.Round))
-            val a = Math.toRadians(135.0 + 270 * v); val ray = size.minDimension / 2 - b * 2.6f
-            drawLine(Encre, center + Offset((cos(a) * ray * .45f).toFloat(), (sin(a) * ray * .45f).toFloat()), center + Offset((cos(a) * ray).toFloat(), (sin(a) * ray).toFloat()), 2.4.dp.toPx(), StrokeCap.Round)
-        }
-        Text(if (tourne) r.lire(v) else r.nom, color = if (tourne) Encre else Doux, fontSize = 12.sp, maxLines = 1, softWrap = false)
     }
 }

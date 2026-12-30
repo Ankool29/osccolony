@@ -7,12 +7,15 @@
 #include <vector>
 
 #include "moteur.h"
+#include "sable.h"
 
 namespace {
 col::Moteur gMoteur;
 
-class Sortie : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
+/** Une sortie par instrument : passer de l'un à l'autre ne coupe jamais le nouveau. */
+template <class M> class Sortie : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
 public:
+    explicit Sortie(M& m) : moteur(m) {}
     bool ouvrir() {
         std::lock_guard<std::mutex> l(verrou);
         voulu = true;
@@ -33,7 +36,7 @@ public:
     oboe::DataCallbackResult onAudioReady(oboe::AudioStream* s, void* d, int32_t n) override {
         auto* sortie = static_cast<float*>(d);
         const float fs = (float)s->getSampleRate();
-        gMoteur.rendre(sortie, n, fs);
+        moteur.rendre(sortie, n, fs);
         if (reglage) reglage->tune();
         return oboe::DataCallbackResult::Continue;
     }
@@ -83,13 +86,16 @@ private:
         return true;
     }
 
+    M& moteur;
     std::mutex verrou;
     bool voulu = false;
     std::shared_ptr<oboe::AudioStream> flux;
     std::unique_ptr<oboe::LatencyTuner> reglage;
 };
 
-Sortie gSortie;
+Sortie<col::Moteur> gSortie(gMoteur);
+sable::Moteur gSable;
+Sortie<sable::Moteur> gSortieSable(gSable);
 }  // namespace
 
 #define JNI(type, nom) JNIEXPORT type JNICALL Java_com_ankool29_osccolony_Moteur_##nom
@@ -120,4 +126,35 @@ JNI(void, peindre)(JNIEnv* env, jobject, jintArray t) {
 JNI(void, lireRepos)(JNIEnv* env, jobject, jfloatArray t) { std::vector<float> a(col::FF); gMoteur.lireRepos(a.data()); env->SetFloatArrayRegion(t, 0, col::FF, a.data()); }
 JNI(jboolean, chargerRepos)(JNIEnv* env, jobject, jfloatArray t) { std::vector<float> a(col::FF); env->GetFloatArrayRegion(t, 0, col::FF, a.data()); return gMoteur.chargerRepos(a.data()); }
 JNI(void, hasard)(JNIEnv* env, jobject, jfloatArray t, jint graine) { std::vector<float> a(col::FF); col::Membrane::hasard(a.data(), (uint32_t)graine); env->SetFloatArrayRegion(t, 0, col::FF, a.data()); }
+}
+
+#define JNS(type, nom) JNIEXPORT type JNICALL Java_com_ankool29_osccolony_sable_MoteurSable_##nom
+extern "C" {
+JNS(jboolean, demarrer)(JNIEnv*, jobject) { return gSortieSable.ouvrir(); }
+JNS(void, arreter)(JNIEnv*, jobject) { gSortieSable.fermer(); }
+JNS(jint, frequence)(JNIEnv*, jobject) { return gSortieSable.frequence(); }
+JNS(void, param)(JNIEnv*, jobject, jint i, jfloat x) { gSable.param(i, x); }
+std::mutex gChargement;  // entre fils de l'interface seulement
+JNS(void, charger)(JNIEnv* env, jobject, jfloatArray t, jint fs) {
+    const int n = env->GetArrayLength(t) / 2;
+    std::vector<float> b(2 * n);
+    env->GetFloatArrayRegion(t, 0, 2 * n, b.data());
+    auto s = std::make_unique<sable::Son>();
+    s->fs = (float)fs;
+    s->g.resize(n);
+    s->d.resize(n);
+    for (int i = 0; i < n; ++i) { s->g[i] = b[2 * i]; s->d[i] = b[2 * i + 1]; }
+    std::lock_guard<std::mutex> l(gChargement);
+    gSable.charger(std::move(s));
+}
+JNS(void, carillon)(JNIEnv*, jobject) { auto s = sable::Moteur::carillon(); std::lock_guard<std::mutex> l(gChargement); gSable.charger(std::move(s)); }
+JNS(void, incliner)(JNIEnv*, jobject, jfloat x, jfloat y) { gSable.incliner(x, y); }
+JNS(void, boite)(JNIEnv*, jobject, jfloat h) { gSable.boite(h); }
+JNS(void, verser)(JNIEnv*, jobject) { gSable.verser(); }
+JNS(void, couler)(JNIEnv*, jobject, jboolean oui) { gSable.couler(oui); }
+JNS(void, doigt)(JNIEnv*, jobject, jint j, jboolean pose, jfloat x, jfloat y) { gSable.doigt(j, pose, x, y); }
+JNS(void, vue)(JNIEnv* env, jobject, jfloatArray t) { static float b[3 * sable::GRAINS]; gSable.vue(b); env->SetFloatArrayRegion(t, 0, 3 * sable::GRAINS, b); }
+JNS(void, enregistrer)(JNIEnv*, jobject, jboolean oui) { gSable.bande.enregistrer(oui); }
+JNS(jboolean, aDeborde)(JNIEnv*, jobject) { return gSable.bande.aDeborde(); }
+JNS(jint, lireEnregistrement)(JNIEnv* env, jobject, jfloatArray t) { float b[4096]; const int n = gSable.bande.lire(b, std::min<int>(4096, env->GetArrayLength(t))); env->SetFloatArrayRegion(t, 0, n, b); return n; }
 }

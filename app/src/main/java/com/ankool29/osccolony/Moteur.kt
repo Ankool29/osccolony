@@ -1,7 +1,7 @@
 package com.ankool29.osccolony
 
 /** Pont vers le moteur audio C++ (Oboe). */
-object Moteur {
+object Moteur : SourceRec {
     init { System.loadLibrary("osccolony") }
 
     const val COTE = 256
@@ -11,13 +11,13 @@ object Moteur {
 
     external fun demarrer(): Boolean
     external fun arreter()
-    external fun frequence(): Int
+    external override fun frequence(): Int
     external fun param(numero: Int, valeur: Float)
     external fun note(note: Int, enfoncee: Boolean, force: Float): Boolean
     external fun molette(demiTons: Float)
-    external fun enregistrer(oui: Boolean)
-    external fun aDeborde(): Boolean
-    external fun lireEnregistrement(cible: FloatArray): Int
+    external override fun enregistrer(oui: Boolean)
+    external override fun aDeborde(): Boolean
+    external override fun lireEnregistrement(cible: FloatArray): Int
     external fun tenir(oui: Boolean)
     /** 3 : tout lâcher. */
     external fun ordre(numero: Int)

@@ -31,8 +31,17 @@ class VueRec {
     var envoyer: () -> Unit = {}
 }
 
-/** Enregistre la sortie dans le cache, puis la convertit en WAV dans Musique/Osc Colony. */
-class Enregistreur(private val contexte: Context) {
+/** Un moteur dont on peut enregistrer la sortie. */
+interface SourceRec {
+    fun frequence(): Int
+    fun enregistrer(oui: Boolean)
+    fun aDeborde(): Boolean
+    fun lireEnregistrement(cible: FloatArray): Int
+}
+
+/** Enregistre la sortie dans le cache, puis la convertit en WAV dans Musique, dossier de l'instrument. */
+class Enregistreur(private val contexte: Context, private val moteur: SourceRec, private val nomInstrument: String) {
+    private val cle = nomInstrument.filter { it.isLetter() }
     val vue = VueRec().also {
         it.basculer = { if (it.enCours) arreter() else demarrer() }
         it.envoyer = ::envoyer
@@ -44,7 +53,7 @@ class Enregistreur(private val contexte: Context) {
 
     private fun demarrer() {
         if (occupe) return
-        val fs = Moteur.frequence()
+        val fs = moteur.frequence()
         if (fs <= 0) {
             vue.message = "Le son n'est pas démarré : enregistrement impossible"
             return
@@ -55,9 +64,9 @@ class Enregistreur(private val contexte: Context) {
         vue.message = null
         vue.peutEnvoyer = false
         vue.enCours = true
-        Moteur.enregistrer(true)
+        moteur.enregistrer(true)
         thread(name = "enregistrement") {
-            val brut = File(contexte.cacheDir, "rec_$fs.f32")
+            val brut = File(contexte.cacheDir, "rec${cle}_$fs.f32")
             var trames = 0L
             var erreur: String? = null
             try {
@@ -67,7 +76,7 @@ class Enregistreur(private val contexte: Context) {
                     while (true) {
                         val fini = !actif
                         while (true) {
-                            val n = Moteur.lireEnregistrement(t)
+                            val n = moteur.lireEnregistrement(t)
                             if (n == 0) break
                             b.clear()
                             for (i in 0 until n) b.putFloat(t[i])
@@ -75,9 +84,9 @@ class Enregistreur(private val contexte: Context) {
                             trames += n / 2
                         }
                         if (fini) break
-                        if (Moteur.aDeborde()) erreur = "Le téléphone n'a pas suivi : enregistrement arrêté"
+                        if (moteur.aDeborde()) erreur = "Le téléphone n'a pas suivi : enregistrement arrêté"
                         // Casque branché en route : la fréquence peut changer
-                        val f = Moteur.frequence()
+                        val f = moteur.frequence()
                         if (erreur != null || trames >= 20L * 60 * fs || (f != 0 && f != fs)) break
                         val sec = (trames / fs).toInt()
                         principal.post { vue.secondes = sec }
@@ -87,7 +96,7 @@ class Enregistreur(private val contexte: Context) {
             } catch (e: Exception) {
                 erreur = "Écriture impossible (place libre ?)"
             }
-            Moteur.enregistrer(false)
+            moteur.enregistrer(false)
             actif = false
             principal.post { vue.enCours = false }
             finir(brut, fs, erreur)
@@ -101,8 +110,8 @@ class Enregistreur(private val contexte: Context) {
     /** App fermée pendant un enregistrement : on sauve ce qui était déjà écrit. */
     fun recuperer() {
         if (occupe) return
-        val brut = contexte.cacheDir.listFiles { f -> f.name.matches(Regex("rec_\\d+\\.f32")) }?.firstOrNull() ?: return
-        val fs = brut.name.removePrefix("rec_").removeSuffix(".f32").toInt()
+        val brut = contexte.cacheDir.listFiles { f -> f.name.matches(Regex("rec${cle}_\\d+\\.f32")) }?.firstOrNull() ?: return
+        val fs = brut.name.removePrefix("rec${cle}_").removeSuffix(".f32").toInt()
         occupe = true
         thread { finir(brut, fs, null) }
     }
@@ -115,7 +124,7 @@ class Enregistreur(private val contexte: Context) {
             return
         }
         principal.post { vue.message = "Conversion en WAV…" }
-        val nom = "Osc Colony " + SimpleDateFormat("yyyy-MM-dd HH'h'mm'm'ss", Locale.FRANCE).format(Date()) + ".wav"
+        val nom = "$nomInstrument " + SimpleDateFormat("yyyy-MM-dd HH'h'mm'm'ss", Locale.FRANCE).format(Date()) + ".wav"
         val r = contexte.contentResolver
         var cible: Uri? = null
         try {
@@ -124,7 +133,7 @@ class Enregistreur(private val contexte: Context) {
                 ContentValues().apply {
                     put(MediaStore.Audio.Media.DISPLAY_NAME, nom)
                     put(MediaStore.Audio.Media.MIME_TYPE, "audio/x-wav")
-                    put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/Osc Colony")
+                    put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/$nomInstrument")
                     put(MediaStore.Audio.Media.IS_PENDING, 1)
                 },
             )!!
@@ -135,7 +144,7 @@ class Enregistreur(private val contexte: Context) {
             principal.post {
                 uri = u
                 vue.peutEnvoyer = true
-                vue.message = (if (erreur != null) "$erreur. Gardé : " else "") + "Musique / Osc Colony / $nom"
+                vue.message = (if (erreur != null) "$erreur. Gardé : " else "") + "Musique / $nomInstrument / $nom"
             }
         } catch (e: Exception) {
             // Le brut reste dans le cache : nouvel essai au prochain lancement

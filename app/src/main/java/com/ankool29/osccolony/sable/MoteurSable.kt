@@ -1,0 +1,29 @@
+package com.ankool29.osccolony.sable
+
+import com.ankool29.osccolony.SourceRec
+
+/** Pont vers sable.h. */
+object MoteurSable : SourceRec {
+    init { System.loadLibrary("osccolony") }
+
+    const val GRAINS = 1400
+    const val DOIGTS = 10
+
+    external fun demarrer(): Boolean
+    external fun arreter()
+    external override fun frequence(): Int
+    external fun param(numero: Int, valeur: Float)
+    /** Son stéréo entrelacé. */
+    external fun charger(son: FloatArray, frequence: Int)
+    external fun carillon()
+    external fun incliner(x: Float, y: Float)
+    external fun boite(hauteur: Float)
+    external fun verser()
+    external fun couler(oui: Boolean)
+    external fun doigt(numero: Int, pose: Boolean, x: Float, y: Float)
+    /** x, y, éclat par grain ; x négatif : pas encore versé. */
+    external fun vue(cible: FloatArray)
+    external override fun enregistrer(oui: Boolean)
+    external override fun aDeborde(): Boolean
+    external override fun lireEnregistrement(cible: FloatArray): Int
+}

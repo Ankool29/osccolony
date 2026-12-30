@@ -1,4 +1,15 @@
-# Osc Colony : plan
+# Atelier sonore : plan
+
+Une seule app pour tous les instruments expérimentaux : accueil (`AccueilActivity`), puis Sable, Osc Colony, Forme et matière. Un nouveau concept = une activité et une porte sur l'accueil.
+
+## Sable
+
+1. **La boîte** : verser, incliner, secouer, remuer au doigt, couler en boucle ; micro, fichier, WAV. (en test)
+2. **Le décor** : planches à tracer, formes toutes faites (sablier, marches, tamis).
+3. **La matière** : aimant, vent, eau ; couches de plusieurs sons ; sons mémorisés.
+4. **Les passerelles** : envoyer un son d'un instrument à l'autre.
+
+## Osc Colony
 
 Instrument original à jouer en direct : une surface que l'on sculpte donne le timbre, une colonie d'oscillateurs qui s'écoutent la parcourt.
 
@@ -6,7 +17,7 @@ Instrument original à jouer en direct : une surface que l'on sculpte donne le t
 2. **La colonie** : chaque note devient un essaim de petites voix qui se désaccordent, s'attirent et se synchronisent (modèle de Kuramoto). (validée)
 3. **L'échange** : chaque membre creuse la membrane sous lui et glisse vers les creux ; comportements Calme, Essaim, Panique. (validée)
 4. **La photo** : relief, horizon, motif ou couleurs d'une photo deviennent la sculpture ; sculpture fine 256 x 256. (validée) Idées gardées : silhouette, traversée.
-5. **La scène** : 8 sons d'origine, sons mémorisés, enregistrement WAV, clavier MIDI (force, molette, pédale, modulation = Vent, pression = pousser). (en test)
+5. **La scène** : 8 sons d'origine, sons mémorisés, enregistrement WAV, clavier MIDI (force, molette, pédale, modulation = Vent, pression = pousser). (validée)
 6. **Plugin MPC**.
 
 Principe : synthèse « scannée » (Verplank, Mathews, Shaw, 1998-2000). La membrane bouge sous 15 Hz environ ; la hauteur vient seulement de la vitesse de lecture.

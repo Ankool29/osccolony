@@ -18,7 +18,7 @@ import com.ankool29.osccolony.ui.Instrument
 import java.io.File
 import kotlin.math.roundToInt
 
-class MainActivity : ComponentActivity() {
+class ColonieActivity : ComponentActivity() {
     private lateinit var etat: Etat
     private lateinit var rec: Enregistreur
     private lateinit var midi: ClaviersMidi
@@ -29,11 +29,11 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         etat = Etat()
         charger()
-        rec = Enregistreur(applicationContext)
+        rec = Enregistreur(applicationContext, Moteur, "Osc Colony")
         rec.recuperer()
         midi = ClaviersMidi(this, { Midi(cible) }) { etat.annonce = it }
         val boite = Boite(File(filesDir, "sons"))
-        setContent { Instrument(etat, boite, rec.vue) }
+        setContent { Instrument(etat, boite, rec.vue) { finish() } }
     }
 
     /** Le clavier MIDI : notes et force, molette, pédale ; la modulation souffle le vent, la pression enfonce la membrane. */

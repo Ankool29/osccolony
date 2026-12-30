@@ -8,22 +8,30 @@ def vivant(quand):
     l=A('logcat','-d','-b','crash');nous='Process: '+PK in l or '>>> '+PK in l
     if nous or not A('shell','pidof',PK).strip(): cap('erreur');print('ECHEC',quand,l[-3000:]);sys.exit(1)
     print('OK',quand,flush=True)
-A('shell','am','start','-W','-n',PK+'/.MainActivity');time.sleep(8);vivant('ouverture');cap(1)
+A('shell','am','start','-W','-n',PK+'/.AccueilActivity');time.sleep(8);vivant('ouverture');cap(1)
+import re
+x=''
+def ecran():
+    global x;A('shell','uiautomator','dump','/sdcard/v.xml');x=A('shell','cat','/sdcard/v.xml')
+def toucher(t):
+    m=re.search(r'(?:text|content-desc)="'+t+r'"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x);print('trouve',t,bool(m),flush=True)
+    if m: a,b,c,d=map(int,m.groups());A('shell','input','tap',str((a+c)//2),str((b+d)//2))
+# Sable
+ecran();toucher('Sable');time.sleep(3);cap('sable1');time.sleep(3);cap('sable2');vivant('sable');ecran();toucher('Couler');toucher('Enregistrer');A('emu','sensor','set','acceleration','7:7:0');time.sleep(3);cap('sable3');toucher('Enregistrer');time.sleep(8);A('emu','sensor','set','acceleration','0:9.8:0');vivant('sable incliné')
+A('shell','pm','grant',PK,'android.permission.RECORD_AUDIO');ecran();toucher('Micro');time.sleep(3);cap('sable4');vivant('sable micro');A('shell','input','keyevent','BACK');time.sleep(2)
+print('WAV sable :',A('shell','ls','-l','/sdcard/Music/Sable/').strip())
+# Forme et matière
+ecran();toucher('Forme et matière');time.sleep(15);cap('forme');vivant('forme');A('shell','input','keyevent','BACK');time.sleep(2);ecran();toucher('Osc Colony');time.sleep(5);vivant('colonie')
 w,h=map(int,A('shell','wm','size').split()[-1].split('x'))
 A('shell','input','swipe',str(w//3),str(h//4),str(w*2//3),str(h//3),'1500');vivant('pousser')
 A('shell','input','motionevent','DOWN',str(w//4),str(int(h*.9)));time.sleep(4);cap(2);A('shell','input','motionevent','UP',str(w//4),str(int(h*.9)));vivant('clavier')
 # onglet Échange, puis le comportement Panique, note tenue
 A('shell','uiautomator','dump','/sdcard/v.xml');x=A('shell','cat','/sdcard/v.xml')
-import re
-def toucher(t):
-    m=re.search(r'(?:text|content-desc)="'+t+r'"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x);print('trouve',t,bool(m))
-    if m: a,b,c,d=map(int,m.groups());A('shell','input','tap',str((a+c)//2),str((b+d)//2))
 toucher('Tenir les notes');toucher('Échange');time.sleep(1);A('shell','uiautomator','dump','/sdcard/v.xml');x=A('shell','cat','/sdcard/v.xml');toucher('Essaim');A('shell','input','tap',str(w//4),str(int(h*.9)));A('shell','input','tap',str(w*2//3),str(int(h*.9)));time.sleep(5);cap(4);vivant('échange')
-A('shell','input','keyevent','HOME');time.sleep(2);A('shell','am','start','-W','-n',PK+'/.MainActivity');time.sleep(3);vivant('retour');cap(3)
+A('shell','input','keyevent','HOME');time.sleep(2);A('shell','am','start','-W','-n',PK+'/.AccueilActivity');time.sleep(3);vivant('retour');cap(3)
 l=A('shell','dumpsys','media.audio_flinger');print('flux audio',"ouvert" if PK in A('shell','dumpsys','audio') else 'non vu')
 # la photo : une image de collines est poussée dans la galerie, puis choisie
 A('push','tests-moteur/collines.jpg','/sdcard/Pictures/collines.jpg');A('shell','content','call','--uri','content://media','--method','scan_volume','--arg','external_primary');time.sleep(3)
-def ecran(): global x;A('shell','uiautomator','dump','/sdcard/v.xml');x=A('shell','cat','/sdcard/v.xml')
 ecran();toucher('Photo');time.sleep(1);ecran();toucher('Galerie');time.sleep(8);cap('galerie');ecran()
 m=re.search(r'content-desc="[^"]*(?:Photo taken|Photo prise|collines)[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x);print('miniature',bool(m))
 if m: a,b,c,d=map(int,m.groups());A('shell','input','tap',str((a+c)//2),str((b+d)//2))

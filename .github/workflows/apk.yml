@@ -16,7 +16,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.11.1' }
       - name: Tests du moteur sonore
-        run: sh tests-moteur/lancer.sh
+        run: |
+          sh synchroniser-forme.sh
+          sh tests-moteur/lancer.sh
+          node tests-forme/moteur.cjs
       - name: Construction de l'APK
         run: |
           export VERSION_CODE=$((100 + ${{ github.run_number }}))

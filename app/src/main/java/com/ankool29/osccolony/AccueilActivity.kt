@@ -1,0 +1,80 @@
+package com.ankool29.osccolony
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ankool29.osccolony.forme.FormeActivity
+import com.ankool29.osccolony.sable.SableActivity
+import com.ankool29.osccolony.ui.Encre
+import com.ankool29.osccolony.ui.Fond
+import com.ankool29.osccolony.ui.Luciole
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** L'accueil : une porte par instrument. Un nouveau concept s'ajoute ici. */
+class AccueilActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(0), androidx.activity.SystemBarStyle.dark(0))
+        fun aller(c: Class<*>) = startActivity(Intent(this, c))
+        setContent {
+            Column(Modifier.fillMaxSize().background(Fond).safeDrawingPadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Atelier sonore", color = Encre, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+                Porte("Sable", "Un son brisé en grains qui tombent et coulent", Color(0xFFE9A763), Color(0xFF2A1509), { sable() }) { aller(SableActivity::class.java) }
+                Porte("Osc Colony", "Une membrane à sculpter, une colonie qui la chante", Color(0xFF6E3B86), Encre, { colonie() }) { aller(ColonieActivity::class.java) }
+                Porte("Forme et matière", "Dessine ou scanne un objet, frappe-le", Color(0xFFB9772F), Color(0xFF1D0F02), { forme() }) { aller(FormeActivity::class.java) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.Porte(nom: String, texte: String, fond: Color, encre: Color, dessin: DrawScope.() -> Unit, action: () -> Unit) =
+    Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(fond).clickable(onClick = action).semantics { contentDescription = nom }) {
+        Canvas(Modifier.fillMaxSize(), dessin)
+        Column(Modifier.align(Alignment.TopStart).padding(18.dp)) {
+            Text(nom, color = encre, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+            Text(texte, color = encre, fontSize = 14.sp)
+        }
+    }
+
+private fun DrawScope.sable() {
+    val c = listOf(0xFFF6D28B, 0xFFC2587F, 0xFF7560A8, 0xFFFBE7BC, 0xFFDD6C68).map { Color(it) }; val r = size.height * .034f
+    for (i in 0 until 170) { val u = ((i * .618034f) % 1f); val x = u * size.width; val pente = size.height * (.30f + .22f * sin(u * 3.4f + .4f)); val y = size.height - ((i * .7548777f) % 1f) * pente; drawCircle(c[i % 5], r, Offset(x, y)) }
+    for (i in 0..8) drawCircle(c[(i * 3) % 5], r, Offset(size.width * (.80f + .018f * sin(i * 2.3f)), size.height * (.06f + .062f * i)))
+}
+private fun DrawScope.colonie() {
+    val o = Offset(size.width * .73f, size.height * 1.02f)
+    drawCircle(Color(0xFFC75F76), size.height * .34f, Offset(size.width * .52f, size.height * .95f), alpha = .8f); drawCircle(Color(0xFF231A4A), size.height * .30f, Offset(size.width * .93f, size.height * .62f), alpha = .8f)
+    val r = size.height * .55f; drawCircle(Luciole, r, o, style = Stroke(2.dp.toPx()))
+    for (a in listOf(3.35f, 3.6f, 3.72f, 4.4f, 4.95f, 5.1f, 5.7f)) { val p = o + Offset(cos(a) * r, sin(a) * r); drawCircle(Luciole, 11.dp.toPx(), p, alpha = .3f); drawCircle(Color.White, 4.dp.toPx(), p) }
+}
+private fun DrawScope.forme() {
+    val w = size.width; val h = size.height
+    fun objet(dy: Float) = Path().apply { moveTo(w * .42f, h * .74f + dy); cubicTo(w * .55f, h * .42f + dy, w * .66f, h * .36f + dy, w * .78f, h * .40f + dy); cubicTo(w * .98f, h * .46f + dy, w * .98f, h * .92f + dy, w * .78f, h * .96f + dy); cubicTo(w * .62f, h * .99f + dy, w * .55f, h * .84f + dy, w * .42f, h * .74f + dy); close() }
+    drawPath(objet(h * .035f), Color(0xFF7D4B13)); drawPath(objet(0f), Color(0xFFF7CF85))
+    for (k in 1..3) drawCircle(Color(0xFF1D0F02), h * .07f * k, Offset(w * .78f, h * .68f), alpha = 1f / k, style = Stroke(2.dp.toPx()))
+}

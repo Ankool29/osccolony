@@ -3,3 +3,5 @@
 set -e
 g++ -std=c++17 -O2 -Wall -I app/src/main/cpp -o /tmp/test_colonie tests-moteur/test_moteur.cpp
 /tmp/test_colonie
+g++ -std=c++17 -O2 -Wall -I app/src/main/cpp -o /tmp/test_sable tests-moteur/test_sable.cpp
+/tmp/test_sable
