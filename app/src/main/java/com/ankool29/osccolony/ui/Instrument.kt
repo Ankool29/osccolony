@@ -103,7 +103,7 @@ fun Instrument(e: Etat, boite: Boite, rec: VueRec, versSable: () -> Unit, retour
             Petit("Vers Sable", false, Modifier.width(92.dp), "Vers Sable") { versSable() }
             Petit("Tenir", e.tenir, Modifier.width(66.dp), "Tenir les notes") { e.tenir = !e.tenir; e.majTenue() }
         }
-        Clavier(e, Modifier.fillMaxWidth().height(150.dp).padding(bottom = 6.dp))
+        Clavier(e.octave, Modifier.fillMaxWidth().height(150.dp).padding(bottom = 6.dp)) { n, on -> Moteur.jouer(n, on) }
     }
 }
 

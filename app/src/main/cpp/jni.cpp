@@ -10,6 +10,7 @@
 #include "moteur.h"
 #include "sable.h"
 #include "biotope.h"
+#include "gosier.h"
 
 namespace {
 col::Moteur gMoteur;
@@ -100,6 +101,8 @@ sable::Moteur gSable;
 Sortie<sable::Moteur> gSortieSable(gSable);
 biotope::Moteur gBiotope((uint32_t)std::chrono::system_clock::now().time_since_epoch().count());
 Sortie<biotope::Moteur> gSortieBiotope(gBiotope);
+gosier::Moteur gGosier((uint32_t)std::chrono::system_clock::now().time_since_epoch().count());
+Sortie<gosier::Moteur> gSortieGosier(gGosier);
 }  // namespace
 
 namespace {
@@ -200,4 +203,27 @@ JNB(jfloatArray, reprendre)(JNIEnv* env, jobject) { return reprise(env, gBiotope
 JNB(void, enregistrer)(JNIEnv*, jobject, jboolean oui) { gBiotope.bande.enregistrer(oui); }
 JNB(jboolean, aDeborde)(JNIEnv*, jobject) { return gBiotope.bande.aDeborde(); }
 JNB(jint, lireEnregistrement)(JNIEnv* env, jobject, jfloatArray t) { float b[4096]; const int n = gBiotope.bande.lire(b, std::min<int>(4096, env->GetArrayLength(t))); env->SetFloatArrayRegion(t, 0, n, b); return n; }
+}
+
+#define JNG(type, nom) JNIEXPORT type JNICALL Java_com_ankool29_osccolony_gosier_MoteurGosier_##nom
+extern "C" {
+JNG(jboolean, demarrer)(JNIEnv*, jobject) { return gSortieGosier.ouvrir(); }
+JNG(void, arreter)(JNIEnv*, jobject) { gSortieGosier.fermer(); }
+JNG(jint, frequence)(JNIEnv*, jobject) { return gSortieGosier.frequence(); }
+JNG(void, param)(JNIEnv*, jobject, jint i, jfloat x) { gGosier.param(i, x); }
+JNG(jboolean, note)(JNIEnv*, jobject, jint n, jboolean on, jfloat force) { return gGosier.note(n, on, force); }
+JNG(void, molette)(JNIEnv*, jobject, jfloat d) { gGosier.molette(d); }
+JNG(void, tenir)(JNIEnv*, jobject, jboolean oui) { gGosier.tenir(oui); }
+JNG(void, toucher)(JNIEnv*, jobject, jboolean oui) { gGosier.toucher(oui); }
+JNG(void, parler)(JNIEnv*, jobject, jboolean oui) { gGosier.parler(oui); }
+JNG(void, langue)(JNIEnv*, jobject) { gGosier.langue(); }
+JNG(void, silence)(JNIEnv*, jobject) { gGosier.silence(); }
+JNG(void, sculpter)(JNIEnv* env, jobject, jfloatArray t) { if (env->GetArrayLength(t) != gosier::ANNEAUX) return; float d[gosier::ANNEAUX]; env->GetFloatArrayRegion(t, 0, gosier::ANNEAUX, d); gGosier.sculpter(d); }
+JNG(void, former)(JNIEnv* env, jobject, jfloatArray r, jfloatArray t) { if (env->GetArrayLength(r) != gosier::REPERES) return; float a[gosier::REPERES], d[gosier::ANNEAUX]; env->GetFloatArrayRegion(r, 0, gosier::REPERES, a); gosier::former(a, d); env->SetFloatArrayRegion(t, 0, gosier::ANNEAUX, d); }
+JNG(void, voyelle)(JNIEnv* env, jobject, jint v, jfloatArray t) { float d[gosier::ANNEAUX]; gosier::voyelle(v, d); env->SetFloatArrayRegion(t, 0, gosier::ANNEAUX, d); }
+JNG(void, vue)(JNIEnv* env, jobject, jfloatArray t) { float b[gosier::VUE]; gGosier.vue(b); env->SetFloatArrayRegion(t, 0, gosier::VUE, b); }
+JNG(jfloatArray, reprendre)(JNIEnv* env, jobject) { return reprise(env, gGosier.memoire); }
+JNG(void, enregistrer)(JNIEnv*, jobject, jboolean oui) { gGosier.bande.enregistrer(oui); }
+JNG(jboolean, aDeborde)(JNIEnv*, jobject) { return gGosier.bande.aDeborde(); }
+JNG(jint, lireEnregistrement)(JNIEnv* env, jobject, jfloatArray t) { float b[4096]; const int n = gGosier.bande.lire(b, std::min<int>(4096, env->GetArrayLength(t))); env->SetFloatArrayRegion(t, 0, n, b); return n; }
 }

@@ -1,6 +1,6 @@
 # Atelier sonore : plan
 
-Une seule app pour tous les instruments expérimentaux : accueil (`AccueilActivity`), puis Sable, Osc Colony, Biotope, Forme et matière. Un nouveau concept = une activité et une porte sur l'accueil.
+Une seule app pour tous les instruments expérimentaux : accueil (`AccueilActivity`), puis Sable, Osc Colony, Gosier, Biotope, Forme et matière. Un nouveau concept = une activité et une porte sur l'accueil.
 
 ## Sable
 
@@ -8,6 +8,14 @@ Une seule app pour tous les instruments expérimentaux : accueil (`AccueilActivi
 2. **Le décor** : planches à tracer, gomme, décors tout faits (sablier, marches, tamis, moulin) ; chaque planche transpose ses grains sur une gamme pentatonique (réglage Accord). (validée)
 3. **Les couches** : trois sons mêlés, vent, aimant. (en test)
 4. **Les passerelles** : « Vers Sable » dans Osc Colony (dix dernières secondes jouées) et Forme et matière (son actuel) ; « Reverser » reprend la sortie de Sable. (en test)
+
+## Gosier
+
+Une bouche à sculpter : simulation du conduit vocal par tuyaux (Kelly et Lochbaum), source glottique de Liljencrants et Fant. La forme fait la voyelle, une fermeture fait la consonne.
+
+1. **La bouche** : sculpture au doigt, 6 formes, hasard, taille de 6 à 48 cm, nez, foule de trois bouches, parole inventée, clavier, MIDI, WAV, vers Sable. (en test)
+
+Idées gardées : geste enregistré en boucle, faire dire un texte, plusieurs bouches à formes différentes.
 
 ## Biotope
 

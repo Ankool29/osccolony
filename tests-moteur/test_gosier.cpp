@@ -1,0 +1,38 @@
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
+#include "gosier.h"
+using namespace gosier;
+static int echecs = 0;
+static void ok(const char* n, bool v, double x = 0) { printf("%s %s (%.4g)\n", v ? "OK   " : "ECHEC", n, x); if (!v) ++echecs; }
+static std::vector<float> rendre(Moteur& m, float s, float fs = 48000) { std::vector<float> b(2 * (int)(s * fs)); for (size_t i = 0; i < b.size() / 2; i += 96) m.rendre(&b[2 * i], (int)std::min<size_t>(96, b.size() / 2 - i), fs); return b; }
+static double eff(const std::vector<float>& b, size_t a = 0, size_t z = 0) { if (!z) z = b.size(); double s = 0; for (size_t i = a; i < z; ++i) s += b[i] * b[i]; return std::sqrt(s / (z - a)); }
+static bool sain(const std::vector<float>& b) { for (float x : b) if (!(std::fabs(x) <= 1)) return false; return true; }
+static double puissance(const std::vector<float>& b, double f, double fs) { const double w = 2 * M_PI * f / fs, c = 2 * std::cos(w); double s1 = 0, s2 = 0; const size_t n = b.size() / 2; for (size_t i = 0; i < n; ++i) { const double h = .5 - .5 * std::cos(2 * M_PI * i / n), s = b[2 * i] * h + c * s1 - s2; s2 = s1; s1 = s; } return s1 * s1 + s2 * s2 - c * s1 * s2; }
+static double hauteur(const std::vector<float>& b, double f0, double fs) { double m = 0, f = 0; for (double c = -80; c <= 80; c += 2) { const double g = f0 * std::pow(2, c / 1200); double p = 0; for (int h = 1; h < 5; ++h) p += std::sqrt(puissance(b, g * h, fs)); if (p > m) { m = p; f = c; } } return f; }
+static void formants(int v, float* F) { Conduit c; voyelle(v, c.forme); std::fill(c.k, c.k + ANNEAUX, 0.f); c.viser(1); for (int i = 1; i < ANNEAUX; ++i) c.k[i] += c.dk[i]; std::vector<float> y(3000); for (int i = 0; i < 3000; ++i) y[i] = c.pas(i == 0, 0); double p = 0, pp = 0; int n = 0; for (int f = 150; f < 4000 && n < 2; f += 15) { const double co = 2 * std::cos(2 * M_PI * f / 90600); double s1 = 0, s2 = 0; for (float x : y) { const double s = x + co * s1 - s2; s2 = s1; s1 = s; } const double m = s1 * s1 + s2 * s2 - co * s1 * s2; if (p > pp && p >= m) F[n++] = f - 15; pp = p; p = m; } }
+static void calme(Moteur& m) { m.param(VIBRATO, 0); m.param(ESPACE, 0); }
+
+int main() {
+    const float V[5][2] = {{750, 1300}, {390, 2100}, {280, 2250}, {430, 820}, {300, 780}};
+    const char* N[5] = {"A", "E", "I", "O", "OU"};
+    for (int v = 0; v < 5; ++v) { float F[2] = {}; formants(v, F); printf("   %s : %.0f et %.0f Hz\n", N[v], F[0], F[1]); ok("resonances de la voyelle", std::fabs(F[0] / V[v][0] - 1) < .08 && std::fabs(F[1] / V[v][1] - 1) < .08); }
+    { auto m = new Moteur; ok("silence sans note", eff(rendre(*m, 1.f)) < 1e-4); delete m; }
+    double mn = 9, mx = 0;
+    for (int v = 0; v < VOYELLES; ++v) { auto m = new Moteur; calme(*m); float d[ANNEAUX]; voyelle(v, d); m->sculpter(d); m->note(45, true, .8f); rendre(*m, 1.5f); auto s = rendre(*m, 1.f); const double e = eff(s), c = hauteur(s, 110, 48000); mn = std::min(mn, e); mx = std::max(mx, e); printf("   forme %d : niveau %.3f, ecart %.0f centiemes\n", v, e, c); ok("chante juste", sain(s) && std::fabs(c) <= 16, c); m->note(45, false, 0); rendre(*m, 1.5f); ok("   se tait au relachement", eff(rendre(*m, .5f)) < 1e-3); delete m; }
+    ok("volume voisin d'une voyelle a l'autre", mx / mn < 1.8, mx / mn);
+    for (float t : {0.f, .25f, .75f, 1.f}) { auto m = new Moteur; calme(*m); m->param(TAILLE, t); m->note(57, true, .8f); rendre(*m, 1.5f); auto s = rendre(*m, 1.f); const double c = hauteur(s, 220, 48000); ok("la taille ne change pas la note", sain(s) && eff(s) > .03 && std::fabs(c) <= 16, eff(s)); delete m; }
+    // bouche fermée puis ouverte : l'éclat d'une consonne
+    { auto m = new Moteur; calme(*m); float a[ANNEAUX], f[ANNEAUX]; voyelle(V_A, a); std::copy(a, a + ANNEAUX, f); f[41] = f[42] = f[43] = -.3f; m->sculpter(a); m->note(48, true, .8f); rendre(*m, 1.5f); const double o = eff(rendre(*m, .3f)); m->sculpter(f); rendre(*m, .15f); const double c = eff(rendre(*m, .15f)); m->sculpter(a); auto s = rendre(*m, .2f); ok("levres fermees : etouffe", c < o * .25, c / o); ok("   puis se rouvre", sain(s) && eff(s) > o * .4, eff(s) / o); m->param(NEZ, 1); m->sculpter(f); rendre(*m, .5f); ok("   bouche fermee, nez ouvert : mmm", eff(rendre(*m, .3f)) > c * 2, eff(rendre(*m, .3f)) / c); delete m; }
+    // frottement : un passage étroit souffle dans l'aigu
+    { auto m = new Moteur; calme(*m); float a[ANNEAUX]; voyelle(V_A, a); m->sculpter(a); m->note(48, true, .8f); auto aigu = [&] { auto s = rendre(*m, .8f); double p = 0; for (int i = 0; i < 40; ++i) p += puissance(s, 2530 + 137 * i, 48000); return std::sqrt(p) / (eff(s) + 1e-9); }; rendre(*m, .5f); const double x = aigu(); a[35] = a[36] = a[37] = .28f; m->sculpter(a); rendre(*m, .3f); const double y = aigu(); ok("passage etroit : sss", y > 2 * x, y / x); delete m; }
+    // la parole
+    { auto m = new Moteur; calme(*m); m->parler(true); rendre(*m, .5f); auto s = rendre(*m, 10.f); int creux = 0; double pr = 0, my = eff(s); bool bas = false; for (size_t i = 0; i + 1920 < s.size(); i += 1920) { pr = eff(s, i, i + 1920); if (pr < my * .35 && !bas) { ++creux; bas = true; } if (pr > my * .7) bas = false; } ok("parle tout seul : des syllabes", sain(s) && my > .03 && creux > 10 && creux < 90, creux); m->langue(); rendre(*m, 3.f); m->parler(false); rendre(*m, 2.f); ok("   se tait", eff(rendre(*m, .5f)) < 1e-3); delete m; }
+    { auto m = new Moteur; calme(*m); m->toucher(true); ok("un doigt suffit a chanter", eff(rendre(*m, 1.f)) > .03); m->toucher(false); rendre(*m, 1.5f); ok("   puis plus rien", eff(rendre(*m, .5f)) < 1e-3); m->tenir(true); m->note(50, true, 1); m->note(50, false, 0); rendre(*m, 1.f); ok("tenir garde la note", eff(rendre(*m, .5f)) > .03); m->note(50, true, 1); m->note(50, false, 0); rendre(*m, 1.5f); ok("   la rejouer l'arrete", eff(rendre(*m, .5f)) < 1e-3); m->note(50, true, 1); m->note(50, false, 0); rendre(*m, .5f); m->tenir(false); rendre(*m, 1.5f); ok("   lacher Tenir aussi", eff(rendre(*m, .5f)) < 1e-3); delete m; }
+    { auto m = new Moteur; calme(*m); m->param(FOULE, 1); for (int n : {48, 55, 60, 64}) m->note(n, true, .8f); rendre(*m, 1.f); auto s = rendre(*m, 2.f); double dif = 0; for (size_t i = 0; i < s.size(); i += 2) dif += std::fabs(s[i] - s[i + 1]); ok("la foule est large et saine", sain(s) && dif / s.size() > .01, eff(s)); int sat = 0; for (float x : s) sat += std::fabs(x) > .97f; ok("   sans saturer", sat < (int)s.size() / 200, sat); delete m; }
+    for (int k = 0; k < 10; ++k) { auto m = new Moteur(k); srand(k); for (int i = 0; i < NB; ++i) m->param(i, (rand() % 3) / 2.f); bool s = true; double e = 0; if (k % 3 == 0) m->parler(true); for (int q = 0; q < 60; ++q) { float d[ANNEAUX]; for (float& x : d) x = (rand() % 1000) / 200.f - .8f; if (k % 2) for (int i = 1; i < ANNEAUX; ++i) if (rand() % 6) d[i] = d[i - 1]; m->sculpter(d); m->note(24 + rand() % 70, rand() % 3 > 0, 1); m->param(rand() % NB, (rand() % 5) / 4.f); auto b = rendre(*m, .2f, k & 1 ? 44100 : 96000); s = s && sain(b); e = std::max(e, eff(b)); } ok("malmene", s, e); delete m; }
+    for (int petit = 0; petit < 2; ++petit) { auto m = new Moteur; m->param(FOULE, 1); m->param(NEZ, 1); m->param(TAILLE, petit ? 0 : .5f); m->parler(true); for (int i = 0; i < 8; ++i) m->note(40 + 3 * i, true, .8f); rendre(*m, .5f); auto t = std::chrono::steady_clock::now(); rendre(*m, 10.f); const double ch = std::chrono::duration<double>(std::chrono::steady_clock::now() - t).count() / 10; ok(petit ? "charge, la pire (minuscules)" : "charge, trois bouches et huit notes", ch < .5, ch); delete m; }
+    printf(echecs ? "%d ECHEC(S)\n" : "Tout est bon\n", echecs);
+    return echecs ? 1 : 0;
+}

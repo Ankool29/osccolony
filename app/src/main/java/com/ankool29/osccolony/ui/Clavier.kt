@@ -11,7 +11,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.ankool29.osccolony.Moteur
 
 private const val BLANCHES = 10
 private val GAMME = intArrayOf(0, 2, 4, 5, 7, 9, 11)
@@ -29,9 +28,10 @@ private fun toucheEn(p: Offset, w: Float, h: Float, octave: Int): Int? {
 }
 
 @Composable
-fun Clavier(e: Etat, m: Modifier) {
+fun Clavier(octaveVoulue: Int, m: Modifier, jouer: (Int, Boolean) -> Unit) {
+    val octave by rememberUpdatedState(octaveVoulue)
     val tenues = remember { mutableStateMapOf<PointerId, Int>() }
-    fun lacher(id: PointerId) { val n = tenues.remove(id) ?: return; if (n !in tenues.values) Moteur.jouer(n, false) }
+    fun lacher(id: PointerId) { val n = tenues.remove(id) ?: return; if (n !in tenues.values) jouer(n, false) }
     Canvas(m.semantics { contentDescription = "Clavier" }.pointerInput(Unit) {
         awaitPointerEventScope {
             try {
@@ -39,10 +39,10 @@ fun Clavier(e: Etat, m: Modifier) {
                     for (c in awaitPointerEvent().changes) {
                         if (!c.pressed) { lacher(c.id); continue }
                         if (!c.previousPressed || c.id in tenues || c.positionChange2()) {
-                            val n = toucheEn(c.position, size.width.toFloat(), size.height.toFloat(), e.octave)
+                            val n = toucheEn(c.position, size.width.toFloat(), size.height.toFloat(), octave)
                             // changer d'octave ne coupe pas une touche immobile
                             if (c.id in tenues && !c.positionChange2()) continue
-                            if (n != tenues[c.id]) { lacher(c.id); if (n != null) { val deja = n in tenues.values; tenues[c.id] = n; if (!deja) Moteur.jouer(n, true) } }
+                            if (n != tenues[c.id]) { lacher(c.id); if (n != null) { val deja = n in tenues.values; tenues[c.id] = n; if (!deja) jouer(n, true) } }
                         }
                         c.consume()
                     }
@@ -50,7 +50,7 @@ fun Clavier(e: Etat, m: Modifier) {
             } finally { tenues.keys.toList().forEach(::lacher) }
         }
     }) {
-        val l = size.width / BLANCHES; val j = 1.dp.toPx(); val r = CornerRadius(5.dp.toPx()); val b = base(e.octave)
+        val l = size.width / BLANCHES; val j = 1.dp.toPx(); val r = CornerRadius(5.dp.toPx()); val b = base(octave)
         for (i in 0 until BLANCHES) drawRoundRect(if (b + blanche(i) in tenues.values) Luciole else Encre, Offset(i * l + j, 0f), Size(l - 2 * j, size.height), r)
         for (i in 0 until BLANCHES - 1) if (aNoire(i)) drawRoundRect(if (b + blanche(i) + 1 in tenues.values) Luciole else Fond, Offset((i + .68f) * l, -r.y), Size(l * .64f, size.height * .6f + r.y), r)
     }
