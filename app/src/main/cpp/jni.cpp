@@ -150,6 +150,8 @@ JNS(void, charger)(JNIEnv* env, jobject, jfloatArray t, jint fs) {
 JNS(void, carillon)(JNIEnv*, jobject) { auto s = sable::Moteur::carillon(); std::lock_guard<std::mutex> l(gChargement); gSable.charger(std::move(s)); }
 JNS(void, incliner)(JNIEnv*, jobject, jfloat x, jfloat y) { gSable.incliner(x, y); }
 JNS(void, boite)(JNIEnv*, jobject, jfloat h) { gSable.boite(h); }
+JNS(void, decor)(JNIEnv* env, jobject, jfloatArray t) { float b[6 * sable::PLANCHES] = {}; const int n = std::min<int>(6 * sable::PLANCHES, env->GetArrayLength(t)) / 6; env->GetFloatArrayRegion(t, 0, 6 * n, b); gSable.decor(b, n); }
+JNS(jfloat, angle)(JNIEnv*, jobject) { return gSable.angle(); }
 JNS(void, verser)(JNIEnv*, jobject) { gSable.verser(); }
 JNS(void, couler)(JNIEnv*, jobject, jboolean oui) { gSable.couler(oui); }
 JNS(void, doigt)(JNIEnv*, jobject, jint j, jboolean pose, jfloat x, jfloat y) { gSable.doigt(j, pose, x, y); }

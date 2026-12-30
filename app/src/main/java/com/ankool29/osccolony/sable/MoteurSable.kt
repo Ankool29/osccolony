@@ -18,6 +18,10 @@ object MoteurSable : SourceRec {
     external fun carillon()
     external fun incliner(x: Float, y: Float)
     external fun boite(hauteur: Float)
+    /** Six nombres par planche, voir [Planche]. */
+    external fun decor(planches: FloatArray)
+    /** Angle du moulin, en radians. */
+    external fun angle(): Float
     external fun verser()
     external fun couler(oui: Boolean)
     external fun doigt(numero: Int, pose: Boolean, x: Float, y: Float)

@@ -71,7 +71,7 @@ fun Bouton(t: String, actif: Boolean, m: Modifier, icone: DrawScope.(Color) -> U
     val c = if (actif) Fond else Encre
     Column(m.fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(if (actif) Abricot else Creux).clickable(onClick = action), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Canvas(Modifier.size(26.dp, 18.dp)) { icone(c) }
-        Text(t, color = c, fontSize = 12.sp, maxLines = 1)
+        Text(t, color = c, fontSize = 12.sp, maxLines = 1, softWrap = false, letterSpacing = 0.sp)
     }
 }
 

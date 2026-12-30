@@ -18,7 +18,8 @@ namespace sable {
     X(GRAVITE, .50f) \
     X(REBOND, .45f) \
     X(ESPACE, .35f) \
-    X(VOLUME, .70f)
+    X(VOLUME, .70f) \
+    X(ACCORD, .50f)
 enum Reglage {
 #define X(n, d) n,
     SAB_REGLAGES(X)
@@ -26,7 +27,8 @@ enum Reglage {
     NB
 };
 
-constexpr int GRAINS = 1400, DOIGTS = 10, VOIX = 96, PAS = 192, CHOCS = 9000;
+constexpr int GRAINS = 1400, DOIGTS = 10, VOIX = 96, PAS = 192, CHOCS = 9000, PLANCHES = 64;
+constexpr float EPAIS = .007f;   // demi-épaisseur d'une planche
 constexpr float RAYON = .0115f;  // la boîte a une largeur de 1
 
 struct Son { std::vector<float> g, d; float fs = 48000; };
@@ -61,6 +63,13 @@ public:
     void charger(std::unique_ptr<Son> s) { delete poubelle.exchange(nullptr); delete attente.exchange(s.release()); }
     void incliner(float x, float y) { gx.store(x, std::memory_order_relaxed); gy.store(y, std::memory_order_relaxed); }
     void boite(float h) { haut.store(std::min(2.5f, std::max(.4f, h)), std::memory_order_relaxed); }
+    /** Le décor : x0, y0, x1, y1 (y de 0 à 1), ton (-1 grave à 1 aigu), tourne (0 ou 1, autour du centre), par planche. */
+    void decor(const float* t, int n) {
+        n = std::min(n, PLANCHES);
+        for (int i = 0; i < 6 * n; ++i) plan[i].store(t[i], std::memory_order_relaxed);
+        nplan.store(n, std::memory_order_release);
+    }
+    float angle() const { return angleVu.load(std::memory_order_relaxed); }
     void verser() { versement.store(true); }
     void couler(bool oui) { coule.store(oui); }
     void doigt(int j, bool pose, float x, float y) { if (j < 0 || j >= DOIGTS) return; dx[j].store(x, std::memory_order_relaxed); dy[j].store(y, std::memory_order_relaxed); dp[j].store(pose, std::memory_order_release); }
@@ -118,6 +127,11 @@ private:
     struct Voix { double pos = 0; float pas = 0, g = 0, d = 0; int reste = 0, total = 1, attaque = 1; };
     struct Choc { int i, j; float nx, ny, v; };
     std::atomic<float> regl[NB], gx{0}, gy{1}, haut{1.2f}, dx[DOIGTS] = {}, dy[DOIGTS] = {}, image[3 * GRAINS] = {};
+    std::atomic<float> plan[6 * PLANCHES] = {}, angleVu{0};
+    std::atomic<int> nplan{0};
+    struct Planche { float x0, y0, x1, y1, ton; bool tourne; } pl[PLANCHES];
+    int np = 0;
+    float tourAngle = 0;
     std::atomic<bool> versement{true}, coule{false}, dp[DOIGTS] = {};
     std::atomic<Son*> attente{nullptr}, poubelle{nullptr};
     Son* son = nullptr;
@@ -160,6 +174,8 @@ private:
         horloge += dt;
         while (prochain < n && horloge * n >= prochain * duree) naitre(prochain++, ux, uy);
         if (prochain > n) prochain = n;
+        np = nplan.load(std::memory_order_acquire);
+        for (int k = 0; k < np; ++k) { auto g = [&](int c) { return plan[6 * k + c].load(std::memory_order_relaxed); }; pl[k] = {g(0), g(1) * H, g(2), g(3) * H, g(4), g(5) > .5f}; }
         const int sous = 2;
         nchocs = 0;
         for (int k = 0; k < sous; ++k) physique(dt / sous, X * G, Y * G, n, ux, uy);
@@ -199,6 +215,9 @@ private:
             doigtY[j] += .25f * (y - doigtY[j]);
         }
         const bool ouvert = coule.load(std::memory_order_relaxed);
+        tourAngle += dt * .7f;
+        if (tourAngle > 6.2831853f) tourAngle -= 6.2831853f;
+        angleVu.store(tourAngle, std::memory_order_relaxed);
         ranger(n);
         for (int tourne = 0; tourne < 3; ++tourne) {
             for (int i = 0; i < n; ++i) {
@@ -223,6 +242,7 @@ private:
                 for (int j = 0; j < DOIGTS; ++j) if (doigtLa[j]) { const float x = px[i] - doigtX[j], y = py[i] - doigtY[j], d = std::hypot(x, y), R = .065f; if (d < R && d > 1e-5f) { px[i] = doigtX[j] + x / d * R; py[i] = doigtY[j] + y / d * R; if (tourne == 0) noter(i, -1, -x / d, -y / d, (R - d) / dt * .25f); } }
                 mur(i, ouvert, ux, uy, tourne);
             }
+            for (int k = 0; k < np; ++k) planche(k, tourne);
         }
         // vitesse déduite du déplacement réel, puis rebond et frottement aux contacts
         for (int i = 0; i < n; ++i) if (etat[i]) { vx[i] = (px[i] - ax[i]) / dt; vy[i] = (py[i] - ay[i]) / dt; }
@@ -240,6 +260,45 @@ private:
         }
         // garde-fou : rien ne sort, rien ne diverge
         for (int i = 0; i < n; ++i) if (etat[i] && !(std::isfinite(px[i] + py[i] + vx[i] + vy[i]))) naitre(i, ux, uy);
+    }
+
+    /** Repousse les grains proches d'une planche (un trait à bouts ronds). */
+    void planche(int k, int tourne) {
+        Planche p = pl[k];
+        if (p.tourne) {
+            const float c = std::cos(tourAngle), s = std::sin(tourAngle), cx = .5f, cy = H / 2;
+            auto rot = [&](float& x, float& y) { const float a = x - cx, b = y - cy; x = cx + a * c - b * s; y = cy + a * s + b * c; };
+            rot(p.x0, p.y0);
+            rot(p.x1, p.y1);
+        }
+        const float ex = p.x1 - p.x0, ey = p.y1 - p.y0, l2 = ex * ex + ey * ey, D = RAYON + EPAIS, u = COLS - 1;
+        const int cx0 = std::max(0, (int)((std::min(p.x0, p.x1) - D) * u) - 1), cx1 = std::min(COLS - 1, (int)((std::max(p.x0, p.x1) + D) * u) + 1), cy0 = std::max(0, (int)((std::min(p.y0, p.y1) - D) * u) - 1), cy1 = std::min(LIGS - 1, (int)((std::max(p.y0, p.y1) + D) * u) + 1);
+        const float portee = D + 2.2f / u, long1 = std::sqrt(l2);
+        for (int q = cy0; q <= cy1; ++q)
+            for (int c = cx0; c <= cx1; ++c) {
+                // la case est-elle près du trait ?
+                if (long1 > .05f) { const float mx = (c + .5f) / u - p.x0, my = (q + .5f) / u - p.y0; if (std::fabs(mx * ey - my * ex) > portee * long1) continue; }
+                for (int i = tete[q * COLS + c]; i >= 0; i = suite[i]) {
+                    const float rx = px[i] - p.x0, ry = py[i] - p.y0, t = l2 > 1e-9f ? std::min(1.f, std::max(0.f, (rx * ex + ry * ey) / l2)) : 0;
+                    float x = rx - t * ex, y = ry - t * ey;
+                    const float d2 = x * x + y * y;
+                    if (d2 >= D * D) continue;
+                    const float d = std::sqrt(d2);
+                    if (d > 1e-6f) { x /= d; y /= d; } else { x = 0; y = -1; }
+                    px[i] += x * (D - d);
+                    py[i] += y * (D - d);
+                    if (tourne == 0) noter(i, -2 - k, -x, -y, -(vx[i] * x + vy[i] * y));
+                }
+            }
+    }
+
+    /** Ton d'une planche, ramené sur une gamme pentatonique mineure : tout décor sonne juste. */
+    float intervalle(int k) const {
+        static constexpr int G[5] = {0, 3, 5, 7, 10};
+        const float v = pl[k].ton * 24.f * r(ACCORD);
+        int best = 0;
+        for (int o = -2; o <= 2; ++o) for (int g : G) if (std::fabs(12 * o + g - v) < std::fabs(best - v)) best = 12 * o + g;
+        return (float)best;
     }
 
     void mur(int i, bool ouvert, float ux, float uy, int tourne) {
@@ -274,18 +333,18 @@ private:
             if (m < 0) break;
             const Choc& c = chocs[m];
             const int i = repos[c.i] <= 0 ? c.i : c.j;
-            declencher(i, mv, n, fs);
+            declencher(i, mv, n, fs, c.j <= -2 && -2 - c.j < np ? intervalle(-2 - c.j) : 0);
             repos[i] = .06f;
         }
     }
     float tirage = 0;
 
-    void declencher(int i, float v, int n, float fs) {
+    void declencher(int i, float v, int n, float fs, float plus) {
         Voix* a = nullptr;
         for (auto& z : voix) if (z.reste <= 0) { a = &z; break; }
         if (!a) return;
         const float N = (float)son->g.size(), ton = std::round((r(HAUTEUR) - .5f) * 48.f);
-        a->pas = son->fs / fs * std::exp2(ton / 12.f);
+        a->pas = son->fs / fs * std::exp2((ton + plus) / 12.f);
         const float duree = .012f * std::pow(50.f, r(TAILLE));  // 12 à 600 ms
         const double p0 = (double)i / n * (N - 4) + 1;
         a->total = std::max(32, (int)std::min(duree * fs, (float)((N - 3 - p0) / a->pas)));

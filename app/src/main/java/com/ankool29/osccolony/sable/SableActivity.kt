@@ -28,6 +28,7 @@ class SableActivity : ComponentActivity(), SensorEventListener {
         ReglageSable.entries.forEach { etat.regler(it, p.getFloat(it.name, it.depart)) }
         etat.couler = p.getBoolean("couler", false); MoteurSable.couler(etat.couler)
         etat.incliner = p.getBoolean("incliner", true) && capteurs.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null
+        etat.decorer(planchesDe(p.getString("decor", null)))
         rec = Enregistreur(applicationContext, MoteurSable, "Sable")
         rec.recuperer()
         setContent { EcranSable(etat, rec.vue) { finish() } }
@@ -46,7 +47,7 @@ class SableActivity : ComponentActivity(), SensorEventListener {
         for (j in 0 until MoteurSable.DOIGTS) MoteurSable.doigt(j, false, 0f, 0f)
         getSharedPreferences("sable", Context.MODE_PRIVATE).edit().apply {
             ReglageSable.entries.forEach { putFloat(it.name, etat.valeurs[it.ordinal]) }
-            putBoolean("couler", etat.couler); putBoolean("incliner", etat.incliner)
+            putString("decor", etat.planches.enTexte()); putBoolean("couler", etat.couler); putBoolean("incliner", etat.incliner)
         }.apply()
         MoteurSable.arreter()
         super.onStop()

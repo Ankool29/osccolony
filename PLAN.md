@@ -4,8 +4,8 @@ Une seule app pour tous les instruments expérimentaux : accueil (`AccueilActivi
 
 ## Sable
 
-1. **La boîte** : verser, incliner, secouer, remuer au doigt, couler en boucle ; micro, fichier, WAV. (en test)
-2. **Le décor** : planches à tracer, formes toutes faites (sablier, marches, tamis).
+1. **La boîte** : verser, incliner, secouer, remuer au doigt, couler en boucle ; micro, fichier, WAV. (validée)
+2. **Le décor** : planches à tracer, gomme, décors tout faits (sablier, marches, tamis, moulin) ; chaque planche transpose ses grains sur une gamme pentatonique (réglage Accord). (en test)
 3. **La matière** : aimant, vent, eau ; couches de plusieurs sons ; sons mémorisés.
 4. **Les passerelles** : envoyer un son d'un instrument à l'autre.
 
