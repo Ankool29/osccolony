@@ -14,6 +14,8 @@ object Moteur : SourceRec {
     external override fun frequence(): Int
     external fun param(numero: Int, valeur: Float)
     external fun note(note: Int, enfoncee: Boolean, force: Float): Boolean
+    /** Les dix dernières secondes jouées. */
+    external fun reprendre(): FloatArray
     external fun molette(demiTons: Float)
     external override fun enregistrer(oui: Boolean)
     external override fun aDeborde(): Boolean

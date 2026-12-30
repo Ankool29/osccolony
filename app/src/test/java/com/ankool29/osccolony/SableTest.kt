@@ -1,6 +1,8 @@
 package com.ankool29.osccolony
 
+import com.ankool29.osccolony.sable.Couches
 import com.ankool29.osccolony.sable.Decor
+import com.ankool29.osccolony.sable.SonBrut
 import com.ankool29.osccolony.sable.Planche
 import com.ankool29.osccolony.sable.enTexte
 import com.ankool29.osccolony.sable.planchesDe
@@ -21,6 +23,11 @@ class SableTest {
         assertTrue(planchesDe(null).isEmpty() && planchesDe("1 2 3").isEmpty())
         assertTrue(Planche.tracee(.1f, .5f, .9f, .5f, 1.5f).ton < Planche.tracee(.1f, .5f, .2f, .5f, 1.5f).ton)
         assertEquals(.1f, Planche(.2f, .5f, .8f, .5f, 0f).distance(.5f, .6f, 1f), 1e-4f)
+    }
+    @Test fun couchesGardees() {
+        val f = File.createTempFile("couche", ""); val s = SonBrut("Été n° 2", FloatArray(2000) { (it % 100) / 100f - .5f }, 44100)
+        Couches.ecrire(f, s); val r = Couches.lire(f)!!
+        assertEquals(s.nom, r.nom); assertEquals(s.fs, r.fs); assertTrue(s.donnees.indices.all { kotlin.math.abs(s.donnees[it] - r.donnees[it]) < 1e-4f })
     }
     @Test fun rogne() {
         val s = FloatArray(2 * 48000); for (i in 20000 until 30000) { s[2 * i] = .5f; s[2 * i + 1] = -.5f }

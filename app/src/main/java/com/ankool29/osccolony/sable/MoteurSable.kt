@@ -13,9 +13,12 @@ object MoteurSable : SourceRec {
     external fun arreter()
     external override fun frequence(): Int
     external fun param(numero: Int, valeur: Float)
-    /** Son stéréo entrelacé. */
-    external fun charger(son: FloatArray, frequence: Int)
-    external fun carillon()
+    /** Son stéréo entrelacé dans une couche (0 à 2) ; un tableau vide la libère. */
+    external fun charger(couche: Int, son: FloatArray, frequence: Int)
+    external fun carillon(couche: Int)
+    external fun aimanter(oui: Boolean)
+    /** Les dix dernières secondes jouées. */
+    external fun reprendre(): FloatArray
     external fun incliner(x: Float, y: Float)
     external fun boite(hauteur: Float)
     /** Six nombres par planche, voir [Planche]. */

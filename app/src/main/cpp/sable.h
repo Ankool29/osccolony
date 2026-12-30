@@ -19,7 +19,8 @@ namespace sable {
     X(REBOND, .45f) \
     X(ESPACE, .35f) \
     X(VOLUME, .70f) \
-    X(ACCORD, .50f)
+    X(ACCORD, .50f) \
+    X(VENT, .0f)
 enum Reglage {
 #define X(n, d) n,
     SAB_REGLAGES(X)
@@ -27,7 +28,7 @@ enum Reglage {
     NB
 };
 
-constexpr int GRAINS = 1400, DOIGTS = 10, VOIX = 96, PAS = 192, CHOCS = 9000, PLANCHES = 64;
+constexpr int GRAINS = 1400, DOIGTS = 10, VOIX = 96, PAS = 192, CHOCS = 9000, PLANCHES = 64, COUCHES = 3;
 constexpr float EPAIS = .007f;   // demi-épaisseur d'une planche
 constexpr float RAYON = .0115f;  // la boîte a une largeur de 1
 
@@ -54,13 +55,16 @@ private:
 class Moteur {
 public:
     Bande bande;
-    Moteur() { for (int i = 0; i < NB; ++i) regl[i].store(DEPARTS[i]); charger(carillon()); }
-    ~Moteur() { delete attente.load(); delete poubelle.load(); delete son; }
+    Memoire memoire;
+    Moteur() { for (int i = 0; i < NB; ++i) regl[i].store(DEPARTS[i]); charger(0, carillon()); }
+    ~Moteur() { for (int k = 0; k < COUCHES; ++k) { delete attente[k].load(); delete poubelle[k].load(); delete sons[k]; } }
 
     // ---- appelés par l'interface ----
     void param(int i, float x) { if (i >= 0 && i < NB) regl[i].store(std::min(1.f, std::max(0.f, x)), std::memory_order_relaxed); }
-    /** Prend un son neuf. L'ancien, rendu par le fil audio, est effacé ici : jamais dans le fil audio. */
-    void charger(std::unique_ptr<Son> s) { delete poubelle.exchange(nullptr); delete attente.exchange(s.release()); }
+    /** Met un son dans une couche (un son vide la retire). L'ancien, rendu par le fil audio, est effacé ici : jamais dans le fil audio. */
+    void charger(int k, std::unique_ptr<Son> s) { if (k < 0 || k >= COUCHES) return; delete poubelle[k].exchange(nullptr); delete attente[k].exchange(s.release()); }
+    /** Les doigts attirent le sable au lieu de le repousser. */
+    void aimanter(bool oui) { aimant.store(oui); }
     void incliner(float x, float y) { gx.store(x, std::memory_order_relaxed); gy.store(y, std::memory_order_relaxed); }
     void boite(float h) { haut.store(std::min(2.5f, std::max(.4f, h)), std::memory_order_relaxed); }
     /** Le décor : x0, y0, x1, y1 (y de 0 à 1), ton (-1 grave à 1 aigu), tourne (0 ou 1, autour du centre), par planche. */
@@ -96,6 +100,7 @@ public:
             reste -= l;
         }
         bande.copier(s, 2 * n);
+        memoire.copier(s, 2 * n);
     }
     int actifs() const { int n = 0; for (auto e : etat) n += e; return n; }
     float px[GRAINS] = {}, py[GRAINS] = {}, vx[GRAINS] = {}, vy[GRAINS] = {};
@@ -124,7 +129,7 @@ private:
         SAB_REGLAGES(X)
 #undef X
     };
-    struct Voix { double pos = 0; float pas = 0, g = 0, d = 0; int reste = 0, total = 1, attaque = 1; };
+    struct Voix { const Son* son = nullptr; double pos = 0; float pas = 0, g = 0, d = 0; int reste = 0, total = 1, attaque = 1; };
     struct Choc { int i, j; float nx, ny, v; };
     std::atomic<float> regl[NB], gx{0}, gy{1}, haut{1.2f}, dx[DOIGTS] = {}, dy[DOIGTS] = {}, image[3 * GRAINS] = {};
     std::atomic<float> plan[6 * PLANCHES] = {}, angleVu{0};
@@ -132,9 +137,10 @@ private:
     struct Planche { float x0, y0, x1, y1, ton; bool tourne; } pl[PLANCHES];
     int np = 0;
     float tourAngle = 0;
-    std::atomic<bool> versement{true}, coule{false}, dp[DOIGTS] = {};
-    std::atomic<Son*> attente{nullptr}, poubelle{nullptr};
-    Son* son = nullptr;
+    std::atomic<bool> versement{true}, coule{false}, aimant{false}, dp[DOIGTS] = {};
+    std::atomic<Son*> attente[COUCHES] = {}, poubelle[COUCHES] = {};
+    Son* sons[COUCHES] = {};
+    int plein[COUCHES] = {}, nc = 0;  // couches occupées, dans l'ordre
     Voix voix[VOIX];
     Espace espace;
     Choc chocs[CHOCS];
@@ -142,7 +148,7 @@ private:
     bool doigtLa[DOIGTS] = {};
     static constexpr int COLS = 44, LIGS = 112;
     int tete[COLS * LIGS], suite[GRAINS], nchocs = 0, reste = 0, prochain = 0, tour = 0;
-    float horloge = 0, vol = 0, volC = 0, esp = .3f, espC = .3f, H = 1.2f, niveau = 1;
+    float horloge = 0, vol = 0, volC = 0, esp = .3f, espC = .3f, H = 1.2f, niveau[COUCHES] = {}, temps = 0;
     uint32_t graine = 4242;
     float r(int i) const { return regl[i].load(std::memory_order_relaxed); }
     float al() { graine = graine * 1664525u + 1013904223u; return (float)(graine >> 8) / 16777216.f; }
@@ -150,8 +156,9 @@ private:
 
     void naitre(int i, float ux, float uy) { // en haut, à l'opposé de la pesanteur
         const float cx = .5f, cy = H / 2, k = std::min(.5f / std::max(.001f, std::fabs(ux)), H / 2 / std::max(.001f, std::fabs(uy))) - .03f / std::max(std::fabs(ux), std::fabs(uy));
-        px[i] = std::min(1 - RAYON, std::max(RAYON, cx - ux * k + (al() - .5f) * .07f));
-        py[i] = std::min(H - RAYON, std::max(RAYON, cy - uy * k + (al() - .5f) * .03f));
+        const float cote = nc > 1 ? (i % nc - .5f * (nc - 1)) * .24f : 0;  // un bec par couche
+        px[i] = std::min(1 - RAYON, std::max(RAYON, cx - ux * k - uy * cote + (al() - .5f) * .07f));
+        py[i] = std::min(H - RAYON, std::max(RAYON, cy - uy * k + ux * cote + (al() - .5f) * .03f));
         vx[i] = ux * .3f + (al() - .5f) * .25f;
         vy[i] = uy * .3f + (al() - .5f) * .25f;
         etat[i] = true;
@@ -159,7 +166,17 @@ private:
     }
 
     void avancer(float fs) {
-        if (Son* s = attente.exchange(nullptr)) { for (auto& v : voix) v.reste = 0; Son* a = son; son = s; poubelle.store(a); versement.store(true); mesurer(); }
+        for (int k = 0; k < COUCHES; ++k)
+            if (Son* s = attente[k].exchange(nullptr)) {
+                for (auto& v : voix) if (v.son == sons[k]) v.reste = 0;
+                Son* a = sons[k];
+                sons[k] = s;
+                poubelle[k].store(a);
+                versement.store(true);
+                mesurer(k);
+            }
+        nc = 0;
+        for (int k = 0; k < COUCHES; ++k) if (sons[k] && sons[k]->g.size() >= 64) plein[nc++] = k;
         H += .2f * (haut.load(std::memory_order_relaxed) - H);
         volC = 1.5f * r(VOLUME) * r(VOLUME);
         espC = r(ESPACE);
@@ -170,7 +187,10 @@ private:
         const int n = voulus();
         for (int i = n; i < GRAINS; ++i) etat[i] = false;
         // les grains tombent dans l'ordre du son : en versant, on le réentend
-        const float duree = son ? std::min(8.f, std::max(2.f, son->g.size() / son->fs)) : 3;
+        float duree = 2;
+        for (int k = 0; k < nc; ++k) duree = std::max(duree, std::min(8.f, sons[plein[k]]->g.size() / sons[plein[k]]->fs));
+        temps += dt;
+        if (temps > 6283.1853f) temps -= 6283.1853f;
         horloge += dt;
         while (prochain < n && horloge * n >= prochain * duree) naitre(prochain++, ux, uy);
         if (prochain > n) prochain = n;
@@ -194,9 +214,19 @@ private:
     void physique(float dt, float X, float Y, int n, float ux, float uy) {
         const int debut = nchocs;
         const float frein = std::exp(-.25f * dt);
+        // le vent : des bourrasques qui tournent, plus fortes par endroits
+        const float ve = r(VENT) * r(VENT) * 9.f, v1 = std::sin(temps * 1.1f), v2 = std::sin(temps * .37f + 1), v3 = std::cos(temps * .8f);
+        const bool attire = aimant.load(std::memory_order_relaxed);
         for (int i = 0; i < n; ++i) if (etat[i]) {
-            vx[i] = (vx[i] + X * dt) * frein;
-            vy[i] = (vy[i] + Y * dt) * frein;
+            float fx = X, fy = Y;
+            if (ve > 0) { fx += ve * (v1 + .7f * std::sin(5.f * py[i] + temps * 2.3f)); fy += ve * (v2 * .5f + .9f * std::sin(6.f * px[i] + v3 * 3.f) - .35f); }
+            float fr = frein;
+            if (attire) for (int j = 0; j < DOIGTS; ++j) if (doigtLa[j]) {
+                const float x = doigtX[j] - px[i], y = doigtY[j] - py[i], d = std::hypot(x, y);
+                if (d < .8f && d > 1e-4f) { const float a = 26.f * (1 - d / .8f); fx += a * x / d; fy += a * y / d; fr *= 1 - 3.f * dt * (1 - d / .8f); }
+            }
+            vx[i] = (vx[i] + fx * dt) * fr;
+            vy[i] = (vy[i] + fy * dt) * fr;
             const float v = std::hypot(vx[i], vy[i]);
             if (v > 4.5f) { vx[i] *= 4.5f / v; vy[i] *= 4.5f / v; }
             ax[i] = px[i];
@@ -239,7 +269,7 @@ private:
                             py[j] += y * e;
                             if (tourne == 0) noter(i, j, x, y, (vx[i] - vx[j]) * x + (vy[i] - vy[j]) * y);
                         }
-                for (int j = 0; j < DOIGTS; ++j) if (doigtLa[j]) { const float x = px[i] - doigtX[j], y = py[i] - doigtY[j], d = std::hypot(x, y), R = .065f; if (d < R && d > 1e-5f) { px[i] = doigtX[j] + x / d * R; py[i] = doigtY[j] + y / d * R; if (tourne == 0) noter(i, -1, -x / d, -y / d, (R - d) / dt * .25f); } }
+                if (!attire) for (int j = 0; j < DOIGTS; ++j) if (doigtLa[j]) { const float x = px[i] - doigtX[j], y = py[i] - doigtY[j], d = std::hypot(x, y), R = .065f; if (d < R && d > 1e-5f) { px[i] = doigtX[j] + x / d * R; py[i] = doigtY[j] + y / d * R; if (tourne == 0) noter(i, -1, -x / d, -y / d, (R - d) / dt * .25f); } }
                 mur(i, ouvert, ux, uy, tourne);
             }
             for (int k = 0; k < np; ++k) planche(k, tourne);
@@ -319,7 +349,7 @@ private:
     /** Les chocs les plus forts font sonner leur grain. */
     void sonner(int n, float dt, float fs) {
         for (int i = 0; i < n; ++i) if (repos[i] > 0) repos[i] -= dt;
-        if (!son || son->g.size() < 64) return;
+        if (nc == 0) return;
         const float dens = r(DENSITE);
         tirage += dt * 25.f * std::pow(28.f, dens);  // de 25 à 700 grains par seconde
         int max = (int)tirage;
@@ -343,24 +373,28 @@ private:
         Voix* a = nullptr;
         for (auto& z : voix) if (z.reste <= 0) { a = &z; break; }
         if (!a) return;
+        // les couches se partagent les grains à tour de rôle
+        const int k = plein[i % nc];
+        const Son* son = sons[k];
+        a->son = son;
         const float N = (float)son->g.size(), ton = std::round((r(HAUTEUR) - .5f) * 48.f);
         a->pas = son->fs / fs * std::exp2((ton + plus) / 12.f);
         const float duree = .012f * std::pow(50.f, r(TAILLE));  // 12 à 600 ms
-        const double p0 = (double)i / n * (N - 4) + 1;
+        const double p0 = std::min(1., (double)(i / nc) / std::max(1, n / nc)) * (N - 5) + 1;
         a->total = std::max(32, (int)std::min(duree * fs, (float)((N - 3 - p0) / a->pas)));
         if (p0 + a->total * a->pas > N - 3) { a->pos = std::max(1., N - 3 - (double)a->total * a->pas); if (a->pos + a->total * a->pas > N - 3) return; } else a->pos = p0;
         a->reste = a->total;
         a->attaque = std::max(16, (int)(a->total * (.02f + .48f * r(DOUCEUR))));
-        const float f = std::min(1.f, .25f + .3f * v), pan = .15f + .7f * std::min(1.f, std::max(0.f, px[i])), q = f * niveau;
+        const float f = std::min(1.f, .25f + .3f * v), pan = .15f + .7f * std::min(1.f, std::max(0.f, px[i])), q = f * niveau[k];
         a->g = q * std::sqrt(1 - pan) * 1.41f;
         a->d = q * std::sqrt(pan) * 1.41f;
         eclat[i] = 1;
         ++declenches;
     }
-    void mesurer() { double s = 0; for (size_t i = 0; i < son->g.size(); ++i) s += son->g[i] * son->g[i] + son->d[i] * son->d[i]; niveau = std::min(12.f, .11f / (float)std::sqrt(s / (2 * son->g.size() + 1) + 1e-8)); }
+    void mesurer(int k) { const Son* son = sons[k]; double s = 0; for (size_t i = 0; i < son->g.size(); ++i) s += son->g[i] * son->g[i] + son->d[i] * son->d[i]; niveau[k] = std::min(12.f, .11f / (float)std::sqrt(s / (2 * son->g.size() + 1) + 1e-8)); }
 
     void jouer(Voix& v, float* g, float* d, int l) {
-        const float *G = son->g.data(), *D = son->d.data();
+        const float *G = v.son->g.data(), *D = v.son->d.data();
         for (int k = 0; k < l && v.reste > 0; ++k, --v.reste) {
             const int fait = v.total - v.reste;
             float e = fait < v.attaque ? (float)fait / v.attaque : (float)v.reste / (v.total - v.attaque);

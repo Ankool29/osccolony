@@ -98,6 +98,17 @@ sable::Moteur gSable;
 Sortie<sable::Moteur> gSortieSable(gSable);
 }  // namespace
 
+namespace {
+/** Les dernières secondes jouées, en tableau Java. */
+jfloatArray reprise(JNIEnv* env, const Memoire& m) {
+    std::vector<float> b(1 << 20);
+    const int n = m.reprendre(b.data(), (int)b.size());
+    jfloatArray t = env->NewFloatArray(n);
+    if (t) env->SetFloatArrayRegion(t, 0, n, b.data());
+    return t;
+}
+}  // namespace
+
 #define JNI(type, nom) JNIEXPORT type JNICALL Java_com_ankool29_osccolony_Moteur_##nom
 extern "C" {
 JNI(jboolean, demarrer)(JNIEnv*, jobject) { return gSortie.ouvrir(); }
@@ -105,6 +116,7 @@ JNI(void, arreter)(JNIEnv*, jobject) { gSortie.fermer(); }
 JNI(jint, frequence)(JNIEnv*, jobject) { return gSortie.frequence(); }
 JNI(void, param)(JNIEnv*, jobject, jint i, jfloat x) { gMoteur.param(i, x); }
 JNI(jboolean, note)(JNIEnv*, jobject, jint n, jboolean on, jfloat force) { return gMoteur.note(n, on, force); }
+JNI(jfloatArray, reprendre)(JNIEnv* env, jobject) { return reprise(env, gMoteur.memoire); }
 JNI(void, molette)(JNIEnv*, jobject, jfloat d) { gMoteur.molette(d); }
 JNI(void, enregistrer)(JNIEnv*, jobject, jboolean oui) { gMoteur.enregistrer(oui); }
 JNI(jboolean, aDeborde)(JNIEnv*, jobject) { return gMoteur.aDeborde(); }
@@ -135,7 +147,7 @@ JNS(void, arreter)(JNIEnv*, jobject) { gSortieSable.fermer(); }
 JNS(jint, frequence)(JNIEnv*, jobject) { return gSortieSable.frequence(); }
 JNS(void, param)(JNIEnv*, jobject, jint i, jfloat x) { gSable.param(i, x); }
 std::mutex gChargement;  // entre fils de l'interface seulement
-JNS(void, charger)(JNIEnv* env, jobject, jfloatArray t, jint fs) {
+JNS(void, charger)(JNIEnv* env, jobject, jint k, jfloatArray t, jint fs) {
     const int n = env->GetArrayLength(t) / 2;
     std::vector<float> b(2 * n);
     env->GetFloatArrayRegion(t, 0, 2 * n, b.data());
@@ -145,9 +157,11 @@ JNS(void, charger)(JNIEnv* env, jobject, jfloatArray t, jint fs) {
     s->d.resize(n);
     for (int i = 0; i < n; ++i) { s->g[i] = b[2 * i]; s->d[i] = b[2 * i + 1]; }
     std::lock_guard<std::mutex> l(gChargement);
-    gSable.charger(std::move(s));
+    gSable.charger(k, std::move(s));
 }
-JNS(void, carillon)(JNIEnv*, jobject) { auto s = sable::Moteur::carillon(); std::lock_guard<std::mutex> l(gChargement); gSable.charger(std::move(s)); }
+JNS(void, aimanter)(JNIEnv*, jobject, jboolean oui) { gSable.aimanter(oui); }
+JNS(jfloatArray, reprendre)(JNIEnv* env, jobject) { return reprise(env, gSable.memoire); }
+JNS(void, carillon)(JNIEnv*, jobject, jint k) { auto s = sable::Moteur::carillon(); std::lock_guard<std::mutex> l(gChargement); gSable.charger(k, std::move(s)); }
 JNS(void, incliner)(JNIEnv*, jobject, jfloat x, jfloat y) { gSable.incliner(x, y); }
 JNS(void, boite)(JNIEnv*, jobject, jfloat h) { gSable.boite(h); }
 JNS(void, decor)(JNIEnv* env, jobject, jfloatArray t) { float b[6 * sable::PLANCHES] = {}; const int n = std::min<int>(6 * sable::PLANCHES, env->GetArrayLength(t)) / 6; env->GetFloatArrayRegion(t, 0, 6 * n, b); gSable.decor(b, n); }

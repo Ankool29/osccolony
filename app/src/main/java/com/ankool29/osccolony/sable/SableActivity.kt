@@ -13,6 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.ankool29.osccolony.Enregistreur
+import com.ankool29.osccolony.allerAccueil
 
 class SableActivity : ComponentActivity(), SensorEventListener {
     private lateinit var etat: EtatSable
@@ -31,7 +32,23 @@ class SableActivity : ComponentActivity(), SensorEventListener {
         etat.decorer(planchesDe(p.getString("decor", null)))
         rec = Enregistreur(applicationContext, MoteurSable, "Sable")
         rec.recuperer()
-        setContent { EcranSable(etat, rec.vue) { finish() } }
+        MoteurSable.aimanter(false)
+        setContent { EcranSable(etat, rec.vue) { allerAccueil() } }
+    }
+
+    /** Relit les couches, puis verse le son venu d'un autre instrument : dans une couche libre s'il y en a une. */
+    override fun onResume() {
+        super.onResume()
+        kotlin.concurrent.thread {
+            Couches.preparer(applicationContext)
+            val s = Passerelle.prendre() ?: return@thread
+            runOnUiThread {
+                val k = Couches.noms.indexOfFirst { it == null }.takeIf { it >= 0 } ?: etat.couche
+                etat.couche = k; etat.onglet = GroupeSable.SONS
+                kotlin.concurrent.thread { Couches.poser(k, s) }
+                etat.annonce = "${s.nom} versé dans la couche ${k + 1}"
+            }
+        }
     }
 
     override fun onStart() {

@@ -13,6 +13,8 @@ import com.ankool29.osccolony.modele.Boite
 import com.ankool29.osccolony.modele.CibleMidi
 import com.ankool29.osccolony.modele.Midi
 import com.ankool29.osccolony.modele.Reglage
+import com.ankool29.osccolony.sable.SonBrut
+import com.ankool29.osccolony.sable.Sons
 import com.ankool29.osccolony.ui.Etat
 import com.ankool29.osccolony.ui.Instrument
 import java.io.File
@@ -33,7 +35,14 @@ class ColonieActivity : ComponentActivity() {
         rec.recuperer()
         midi = ClaviersMidi(this, { Midi(cible) }) { etat.annonce = it }
         val boite = Boite(File(filesDir, "sons"))
-        setContent { Instrument(etat, boite, rec.vue) { finish() } }
+        setContent { Instrument(etat, boite, rec.vue, {
+            // les dix dernières secondes jouées : rien à enregistrer d'avance
+            kotlin.concurrent.thread {
+                val fs = Moteur.frequence()
+                val s = runCatching { SonBrut(etat.nomSon ?: "Colony", Sons.rogner(Moteur.reprendre(), fs), fs) }.getOrNull()
+                runOnUiThread { if (s != null) versSable(s) else etat.annonce = "Joue d'abord quelque chose : j'enverrai les dix dernières secondes." }
+            }
+        }) { allerAccueil() } }
     }
 
     /** Le clavier MIDI : notes et force, molette, pédale ; la modulation souffle le vent, la pression enfonce la membrane. */

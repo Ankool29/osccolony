@@ -20,7 +20,7 @@ w,h=map(int,A('shell','wm','size').split()[-1].split('x'))
 # Sable
 ecran();toucher('Sable');time.sleep(3);cap('sable1');time.sleep(3);cap('sable2');vivant('sable');ecran();toucher('Couler');toucher('Enregistrer');A('emu','sensor','set','acceleration','7:7:0');time.sleep(3);cap('sable3');toucher('Enregistrer');time.sleep(8);A('emu','sensor','set','acceleration','0:9.8:0');vivant('sable incliné')
 ecran();toucher('Décor');time.sleep(1);ecran();toucher('Sablier');time.sleep(1);toucher('Verser');time.sleep(5);cap('decor1');toucher('Tamis');toucher('Tracer');time.sleep(1);A('shell','input','swipe',str(w//8),str(int(h*.62)),str(w*3//5),str(int(h*.68)),'600');toucher('Verser');time.sleep(4);cap('decor2');toucher('Moulin');toucher('Verser');time.sleep(6);cap('decor3');vivant('sable décor')
-A('shell','pm','grant',PK,'android.permission.RECORD_AUDIO');ecran();toucher('Micro');time.sleep(3);cap('sable4');vivant('sable micro');A('shell','input','keyevent','BACK');time.sleep(2)
+A('shell','pm','grant',PK,'android.permission.RECORD_AUDIO');ecran();toucher('Micro');time.sleep(3);cap('sable4');vivant('sable micro');ecran();toucher('Sons');time.sleep(1);ecran();toucher('Couche 2');toucher('Reverser');time.sleep(5);cap('couches1');ecran();toucher('Monde');toucher('Aimant');A('shell','input','swipe',str(w//2),str(h//3),str(w//2),str(h//3),'3000');cap('aimant');vivant('sable couches');A('shell','input','keyevent','BACK');time.sleep(2)
 print('WAV sable :',A('shell','ls','-l','/sdcard/Music/Sable/').strip())
 # Forme et matière
 ecran();toucher('Forme et matière');time.sleep(3);cap('forme0')
@@ -29,7 +29,7 @@ for _ in range(25):
     if 'Frapper' in x: break
     time.sleep(3)
 print('forme ouverte','Frapper' in x);time.sleep(8);cap('forme');open('ecran-journal.png.txt','w').write(A('logcat','-d'))
-ecran();print('forme toujours la','Frapper' in x,A('shell','dumpsys activity activities | grep -E ResumedActivity').strip());vivant('forme');toucher('‹  Accueil');time.sleep(3);ecran();toucher('Osc Colony');time.sleep(5);vivant('colonie')
+ecran();print('forme toujours la','Frapper' in x,A('shell','dumpsys activity activities | grep -E ResumedActivity').strip());vivant('forme');toucher('Vers Sable  ›');time.sleep(12);cap('pont1');vivant('forme vers sable');ecran();toucher('Accueil');time.sleep(3);ecran();toucher('Osc Colony');time.sleep(5);vivant('colonie')
 A('shell','input','swipe',str(w//3),str(h//4),str(w*2//3),str(h//3),'1500');vivant('pousser')
 A('shell','input','motionevent','DOWN',str(w//4),str(int(h*.9)));time.sleep(4);cap(2);A('shell','input','motionevent','UP',str(w//4),str(int(h*.9)));vivant('clavier')
 # onglet Échange, puis le comportement Panique, note tenue
@@ -49,3 +49,5 @@ cap(5)
 ecran();toucher('Garder la photo');ecran();toucher('Sons');time.sleep(2);ecran();toucher('Orgue de sel');time.sleep(2);toucher('Nom du son');time.sleep(1);A('shell','input','text','Essai');time.sleep(1);ecran();toucher('Mémoriser');time.sleep(2);cap(6);vivant('sons');ecran();toucher('Fermer');time.sleep(1);ecran()
 A('shell','input','tap',str(w//4),str(int(h*.9)));toucher('Enregistrer');time.sleep(3);cap(8);toucher('Enregistrer');time.sleep(25);cap(7);vivant('enregistrement')
 print('fichier son :',A('shell','run-as',PK,'ls','-l','files/sons').strip());print('WAV :',A('shell','ls','-l','/sdcard/Music/Osc\\ Colony/').strip())
+# passerelle : Osc Colony vers Sable
+ecran();A('shell','input','swipe',str(w//4),str(int(h*.9)),str(w//4),str(int(h*.9)),'2500');toucher('Vers Sable');time.sleep(6);cap('pont2');vivant('colonie vers sable')

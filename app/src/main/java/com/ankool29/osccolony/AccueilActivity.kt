@@ -34,6 +34,15 @@ import com.ankool29.osccolony.ui.Luciole
 import kotlin.math.cos
 import kotlin.math.sin
 
+/** Retour direct à l'accueil, même si l'on vient d'un autre instrument. */
+fun android.app.Activity.allerAccueil() { startActivity(Intent(this, AccueilActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
+
+/** Verse un son dans Sable et y va. */
+fun android.app.Activity.versSable(s: com.ankool29.osccolony.sable.SonBrut) {
+    com.ankool29.osccolony.sable.Passerelle.deposer(s)
+    startActivity(Intent(this, SableActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+}
+
 /** L'accueil : une porte par instrument. Un nouveau concept s'ajoute ici. */
 class AccueilActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

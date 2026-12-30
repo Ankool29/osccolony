@@ -21,6 +21,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import com.ankool29.osccolony.AccueilActivityKt;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -35,6 +36,7 @@ public class FormeActivity extends Activity {
     private FrameLayout cadre;
     private ValueCallback<Uri[]> attente;
     private PermissionRequest demande;
+    private final Pont pont = new Pont(this);
     private long relance = -60000;
 
     @Override protected void onCreate(Bundle etat) {
@@ -48,8 +50,17 @@ public class FormeActivity extends Activity {
         retour.setTextColor(0xFF1D0F02);
         retour.setGravity(android.view.Gravity.CENTER_VERTICAL);
         retour.setPadding((int) (16 * d), 0, (int) (24 * d), 0);
-        retour.setOnClickListener(v -> finish());
+        retour.setOnClickListener(v -> AccueilActivityKt.allerAccueil(this));
         cadre.addView(retour, new FrameLayout.LayoutParams(-2, (int) (44 * d)));
+        android.widget.TextView sable = new android.widget.TextView(this);
+        sable.setText("Vers Sable  ›");
+        sable.setTextSize(16);
+        sable.setTextColor(0xFF1D0F02);
+        sable.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        sable.setPadding((int) (24 * d), 0, (int) (16 * d), 0);
+        // la page fabrique le WAV du son actuel ; le pont le détourne vers Sable au lieu de l'écrire dans Téléchargements
+        sable.setOnClickListener(v -> { if (web == null) return; pont.versSable = true; web.evaluateJavascript("(function(){var b=document.getElementById('one');if(!b)return false;b.click();return true})()", r -> { if (!"true".equals(r)) pont.versSable = false; }); });
+        cadre.addView(sable, new FrameLayout.LayoutParams(-2, (int) (44 * d), android.view.Gravity.END));
         setContentView(cadre);
         // sous Android 15, l'app passe sous les barres du système : on laisse leur place
         cadre.setOnApplyWindowInsetsListener((v, w) -> {
@@ -78,7 +89,7 @@ public class FormeActivity extends Activity {
         r.setAllowFileAccess(false);
         r.setAllowContentAccess(false);
         r.setTextZoom(100);
-        web.addJavascriptInterface(new Pont(this), "NATIF");
+        web.addJavascriptInterface(pont, "NATIF");
         web.setWebViewClient(new Fichiers());
         web.setWebChromeClient(new Demandes());
         if (etat == null || web.restoreState(etat) == null) web.loadUrl("https://" + HOTE + "/index.html");
@@ -164,4 +175,14 @@ public class FormeActivity extends Activity {
     // la page ferme d'abord ses propres fenêtres, puis on revient à l'accueil
     @Override public void onBackPressed() { if (web == null) { finish(); return; } web.evaluateJavascript("!!(window.__retour&&__retour())", v -> { if (!"true".equals(v)) finish(); }); }
     @Override protected void onDestroy() { cadre.removeAllViews(); if (web != null) web.destroy(); super.onDestroy(); }
+
+    /** Lit le WAV préparé par la page et le verse dans Sable. */
+    boolean verser(java.io.File f, String nom) {
+        try {
+            com.ankool29.osccolony.sable.SonBrut b = com.ankool29.osccolony.sable.Sons.INSTANCE.ouvrir(this, Uri.fromFile(f));
+            com.ankool29.osccolony.sable.SonBrut s = new com.ankool29.osccolony.sable.SonBrut(nom, b.getDonnees(), b.getFs());
+            runOnUiThread(() -> AccueilActivityKt.versSable(this, s));
+            return true;
+        } catch (Exception e) { android.util.Log.e("Forme", "verser", e); return false; }
+    }
 }

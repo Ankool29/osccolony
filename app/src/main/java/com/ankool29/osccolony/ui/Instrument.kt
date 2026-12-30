@@ -62,7 +62,7 @@ class Etat {
 }
 
 @Composable
-fun Instrument(e: Etat, boite: Boite, rec: VueRec, retour: () -> Unit) {
+fun Instrument(e: Etat, boite: Boite, rec: VueRec, versSable: () -> Unit, retour: () -> Unit) {
     val portee = rememberCoroutineScope()
     var sons by remember { mutableStateOf(false) }
     if (sons) FenetreSons(e, boite) { sons = false }
@@ -96,11 +96,12 @@ fun Instrument(e: Etat, boite: Boite, rec: VueRec, retour: () -> Unit) {
         }
         }
         Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Petit("−", false, Modifier.width(48.dp), "Octave en dessous") { changerOctave(e, -1) }
+            Petit("−", false, Modifier.width(42.dp), "Octave en dessous") { changerOctave(e, -1) }
             Text("Octave ${e.octave}", color = Encre, fontSize = 14.sp, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.width(74.dp))
-            Petit("+", false, Modifier.width(48.dp), "Octave au-dessus") { changerOctave(e, 1) }
+            Petit("+", false, Modifier.width(42.dp), "Octave au-dessus") { changerOctave(e, 1) }
             Spacer(Modifier.weight(1f))
-            Petit("Tenir les notes", e.tenir, Modifier.width(140.dp), "Tenir les notes") { e.tenir = !e.tenir; e.majTenue() }
+            Petit("Vers Sable", false, Modifier.width(92.dp), "Vers Sable") { versSable() }
+            Petit("Tenir", e.tenir, Modifier.width(66.dp), "Tenir les notes") { e.tenir = !e.tenir; e.majTenue() }
         }
         Clavier(e, Modifier.fillMaxWidth().height(150.dp).padding(bottom = 6.dp))
     }

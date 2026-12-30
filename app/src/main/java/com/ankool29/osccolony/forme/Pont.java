@@ -25,6 +25,7 @@ class Pont {
     private File tampon;
     private OutputStream flux;
     private String nom;
+    volatile boolean versSable;
 
     Pont(FormeActivity a) { app = a; }
 
@@ -41,6 +42,10 @@ class Pont {
     @JavascriptInterface public synchronized String fermer() {
         try {
             flux.close(); flux = null;
+            if (versSable && nom.endsWith(".wav")) {
+                versSable = false;
+                return app.verser(tampon, nom.substring(0, nom.length() - 4).replace('_', ' ')) ? "Sable" : "";
+            }
             String base = Environment.DIRECTORY_DOWNLOADS + "/" + DOSSIER;
             if (!nom.endsWith(".zip")) { try (InputStream e = new FileInputStream(tampon)) { poser(base, nom, e); } return "Téléchargements, dossier " + DOSSIER; }
             String d = nom.substring(0, nom.length() - 4), libre = d;

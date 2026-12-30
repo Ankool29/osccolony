@@ -3,6 +3,7 @@
 #include <atomic>
 #include <complex>
 
+#include "bande.h"
 #include "membrane.h"
 #include "params.h"
 
@@ -178,6 +179,7 @@ public:
             i += l;
             reste -= l;
         }
+        memoire.copier(sortie, 2 * n);
         if (enregistre.load(std::memory_order_relaxed)) {
             const uint32_t e = recEcrit.load(std::memory_order_relaxed);
             if (e - recLu.load(std::memory_order_acquire) + 2 * n > FILE_REC) debordement.store(true);
@@ -193,6 +195,7 @@ public:
         return 0;
     }
     Membrane membrane;
+    Memoire memoire;
 
 private:
     static constexpr float DEPARTS[] = {

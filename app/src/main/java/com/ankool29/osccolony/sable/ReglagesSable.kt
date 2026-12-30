@@ -12,6 +12,7 @@ enum class ReglageSable(val nom: String, val depart: Float) {
     ESPACE("Espace", .35f),
     VOLUME("Volume", .70f),
     ACCORD("Accord", .50f),
+    VENT("Vent", .0f),
     ;
 
     fun lire(v: Float): String = when (this) {
@@ -24,7 +25,8 @@ enum class ReglageSable(val nom: String, val depart: Float) {
 }
 
 enum class GroupeSable(val nom: String, val reglages: List<ReglageSable>) {
+    SONS("Sons", emptyList()),
     GRAIN("Grain", listOf(ReglageSable.TAILLE, ReglageSable.HAUTEUR, ReglageSable.DOUCEUR, ReglageSable.DENSITE, ReglageSable.NOMBRE)),
-    MONDE("Monde", listOf(ReglageSable.GRAVITE, ReglageSable.REBOND, ReglageSable.ESPACE, ReglageSable.VOLUME, ReglageSable.ACCORD)),
+    MONDE("Monde", listOf(ReglageSable.GRAVITE, ReglageSable.VENT, ReglageSable.REBOND, ReglageSable.ESPACE, ReglageSable.VOLUME, ReglageSable.ACCORD)),
     DECOR("Décor", emptyList()),
 }

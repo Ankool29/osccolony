@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -30,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ankool29.osccolony.VueRec
 import com.ankool29.osccolony.ui.*
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +43,7 @@ private const val MAX_TRACEES = 60
 
 class EtatSable {
     val valeurs = mutableStateListOf<Float>().apply { addAll(ReglageSable.entries.map { it.depart }) }
-    var onglet by mutableStateOf(GroupeSable.GRAIN)
+    var onglet by mutableStateOf(GroupeSable.SONS)
     var couler by mutableStateOf(false)
     var incliner by mutableStateOf(true)
     var sonPret by mutableStateOf(true)
@@ -49,7 +51,9 @@ class EtatSable {
     /** Le micro écoute, et depuis combien de secondes. */
     var ecoute by mutableStateOf(false)
     var secondes by mutableFloatStateOf(0f)
-    var nom by mutableStateOf("Carillon")
+    /** La couche que remplissent Micro, Ouvrir, Carillon et Reverser. */
+    var couche by mutableIntStateOf(0)
+    var aimant by mutableStateOf(false)
     var outil by mutableStateOf(Outil.REMUER)
     var planches by mutableStateOf<List<Planche>>(emptyList())
     /** Hauteur de la boîte, en largeurs. */
@@ -59,16 +63,20 @@ class EtatSable {
 }
 
 /** La couleur dit d'où vient le grain : du début du son (ocre) à la fin (bleu nuit clair). */
-private val COULEURS = listOf(0xFFF6D28B, 0xFFF2B36B, 0xFFEB8E60, 0xFFDD6C68, 0xFFC2587F, 0xFF9C5597, 0xFF7560A8, 0xFF5A74B4, 0xFF5690BC, 0xFF6BB0C2).map { Color(it) }
+private val ARC = listOf(0xFFF6D28B, 0xFFF2B36B, 0xFFEB8E60, 0xFFDD6C68, 0xFFC2587F, 0xFF9C5597, 0xFF7560A8, 0xFF5A74B4, 0xFF5690BC, 0xFF6BB0C2).map { Color(it) }
+
+/** À plusieurs, chaque couche a sa famille de couleurs. */
+private val FAMILLES = listOf(listOf(0xFFF8DC9A, 0xFFF4B96F, 0xFFEB8E60, 0xFFDD6C68, 0xFFC2587F), listOf(0xFFC6ECEA, 0xFF93D3DA, 0xFF63AFC8, 0xFF5588BE, 0xFF5668AE), listOf(0xFFEDF5AE, 0xFFCDE27E, 0xFFA0C765, 0xFF74AB66, 0xFF4F8C69)).map { f -> f.map { Color(it) } }
 
 @Composable
 fun EcranSable(e: EtatSable, rec: VueRec, retour: () -> Unit) {
     val contexte = LocalContext.current
     val portee = rememberCoroutineScope()
     fun charger(f: suspend () -> SonBrut) = portee.launch {
+        val k = e.couche
         val s = withContext(Dispatchers.IO) { runCatching { f() } }
-        s.onSuccess { b -> withContext(Dispatchers.Default) { MoteurSable.charger(b.donnees, b.fs) }; e.nom = b.nom; e.annonce = "${b.nom} : ${b.donnees.size / 2 / b.fs} s de sable" }
-            .onFailure { e.annonce = when (it.message) { "silence" -> "Rien entendu : le son est trop faible ou trop court."; "micro" -> "Le micro n'est pas disponible."; else -> "Ce fichier ne se lit pas." } }
+        s.onSuccess { b -> withContext(Dispatchers.Default) { Couches.poser(k, b) }; e.annonce = "${b.nom} : ${b.donnees.size / 2 / b.fs} s de sable" }
+            .onFailure { e.annonce = when (it.message) { "silence" -> "Rien à prendre : le son est trop faible ou trop court."; "micro" -> "Le micro n'est pas disponible."; else -> "Ce fichier ne se lit pas." } }
     }
     fun ecouter() {
         e.ecoute = true; e.secondes = 0f
@@ -95,11 +103,17 @@ fun EcranSable(e: EtatSable, rec: VueRec, retour: () -> Unit) {
             Bouton("Verser", false, Modifier.weight(1f), { icVerser(it) }) { MoteurSable.verser() }
             Bouton("Couler", e.couler, Modifier.weight(1f), { icCouler(it) }) { e.couler = !e.couler; MoteurSable.couler(e.couler) }
             Bouton("Incliner", e.incliner, Modifier.weight(1f), { icIncliner(it) }) { e.incliner = !e.incliner; if (!e.incliner) MoteurSable.incliner(0f, 1f) }
-            Bouton("Carillon", false, Modifier.weight(1f), { icCloche(it) }) { portee.launch(Dispatchers.Default) { MoteurSable.carillon() }; e.nom = "Carillon" }
+            Bouton("Aimant", e.aimant, Modifier.weight(1f), { icAimant(it) }) { e.aimant = !e.aimant; MoteurSable.aimanter(e.aimant); if (e.aimant) { e.outil = Outil.REMUER; e.annonce = "Pose un doigt : le sable vient à toi." } }
         }
         Onglets(GroupeSable.entries.map { it.nom }, e.onglet.ordinal) { e.onglet = GroupeSable.entries[it] }
-        if (e.onglet == GroupeSable.DECOR) Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).height(62.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Outil.entries.forEach { o -> Bouton(o.nom, e.outil == o, Modifier.weight(1f), { icOutil(o, it) }, 11) { e.outil = o } }
+        if (e.onglet == GroupeSable.SONS) Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).height(62.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            for (k in 0 until Couches.NB) Couche(k, Couches.noms[k], e.couche == k, Modifier.weight(1.35f)) { e.couche = k }
+            Bouton("Carillon", false, Modifier.weight(1f), { icCloche(it) }, 11) { val k = e.couche; portee.launch(Dispatchers.Default) { Couches.carillon(k) } }
+            Bouton("Reverser", false, Modifier.weight(1f), { icReverser(it) }, 11) { charger { SonBrut("Sable", Sons.rogner(MoteurSable.reprendre(), MoteurSable.frequence()), MoteurSable.frequence()) } }
+            Bouton("Retirer", false, Modifier.weight(1f), { icRetirer(it) }, 11) { val k = e.couche; if (Couches.noms[k] != null) portee.launch(Dispatchers.Default) { Couches.retirer(k) } }
+        }
+        else if (e.onglet == GroupeSable.DECOR) Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).height(62.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Outil.entries.forEach { o -> Bouton(o.nom, e.outil == o, Modifier.weight(1f), { icOutil(o, it) }, 11) { e.outil = o; if (o != Outil.REMUER && e.aimant) { e.aimant = false; MoteurSable.aimanter(false) } } }
             Spacer(Modifier.width(4.dp))
             Decor.entries.forEach { d -> Bouton(d.nom, false, Modifier.weight(1f), { icDecor(d, it) }, 11) { e.decorer(d.planches(e.hauteur)); e.outil = Outil.REMUER } }
             Bouton("Vider", false, Modifier.weight(1f), { icVide(it) }, 11) { e.decorer(emptyList()) }
@@ -110,11 +124,19 @@ fun EcranSable(e: EtatSable, rec: VueRec, retour: () -> Unit) {
     }
 }
 
+/** Une couche : sa famille de couleurs et son nom. Touchée, c'est elle qu'on remplit. */
+@Composable
+private fun Couche(k: Int, nom: String?, choisie: Boolean, m: Modifier, action: () -> Unit) =
+    Column(m.fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(if (choisie) Encre else Creux).clickable(onClick = action).semantics { contentDescription = "Couche ${k + 1}" }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Canvas(Modifier.size(44.dp, 14.dp)) { FAMILLES[k].forEachIndexed { i, c -> val o = Offset(size.width * (.1f + .2f * i), size.height / 2); if (nom != null) drawCircle(c, size.height * .36f, o) else drawCircle(c, size.height * .3f, o, style = Stroke(1.4.dp.toPx())) } }
+        Text(nom ?: "Libre", color = if (choisie) Fond else if (nom == null) Doux else Encre, fontSize = 11.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp).padding(top = 4.dp))
+    }
+
 @Composable
 private fun VueSable(e: EtatSable, m: Modifier) {
     val v = remember { FloatArray(3 * MoteurSable.GRAINS) }
-    val lots = remember { Array(COULEURS.size) { FloatArray(2 * MoteurSable.GRAINS) } }
-    val nb = remember { IntArray(COULEURS.size) }
+    val lots = remember { Array(15) { FloatArray(2 * MoteurSable.GRAINS) } }
+    val nb = remember { IntArray(15) }
     val vifs = remember { FloatArray(2 * MoteurSable.GRAINS) }
     val pinceau = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND } }
     var trait by remember { mutableStateOf<Planche?>(null) }
@@ -143,10 +165,11 @@ private fun VueSable(e: EtatSable, m: Modifier) {
         tic
         e.hauteur = size.height / size.width
         MoteurSable.boite(e.hauteur)
-        nb.fill(0); var nv = 0; val quantite = 100 + (e.valeurs[ReglageSable.NOMBRE.ordinal] * 1300).toInt()
+        nb.fill(0); var nv = 0; val pleines = Couches.noms.indices.filter { Couches.noms[it] != null }; val nc = pleines.size.coerceAtLeast(1); val quantite = 100 + (e.valeurs[ReglageSable.NOMBRE.ordinal] * 1300).toInt()
         for (i in 0 until MoteurSable.GRAINS) {
             val x = v[3 * i]; if (x < 0) continue
-            val c = (i * COULEURS.size / quantite).coerceAtMost(COULEURS.size - 1); val o = nb[c]
+            // seule, une couche prend tout l'arc de couleurs ; à plusieurs, chacune sa famille
+            val c = if (nc == 1) (i * ARC.size / quantite).coerceAtMost(ARC.size - 1) else i % nc * 5 + (i * 5 / quantite).coerceAtMost(4); val o = nb[c]
             lots[c][o] = x * size.width; lots[c][o + 1] = v[3 * i + 1] * size.height; nb[c] = o + 2
             if (v[3 * i + 2] > .15f) { vifs[nv++] = x * size.width; vifs[nv++] = v[3 * i + 1] * size.height }
         }
@@ -156,7 +179,7 @@ private fun VueSable(e: EtatSable, m: Modifier) {
         for (p in e.planches) planche(p, angle, 1f)
         trait?.let { planche(it, 0f, .6f) }
         drawIntoCanvas { t ->
-            for (c in COULEURS.indices) { pinceau.color = COULEURS[c].toArgb(); pinceau.strokeWidth = d; t.nativeCanvas.drawPoints(lots[c], 0, nb[c], pinceau) }
+            for (c in nb.indices) { if (nb[c] == 0) continue; pinceau.color = (if (nc == 1) ARC[c.coerceAtMost(9)] else FAMILLES[pleines[(c / 5).coerceAtMost(nc - 1)]][c % 5]).toArgb(); pinceau.strokeWidth = d; t.nativeCanvas.drawPoints(lots[c], 0, nb[c], pinceau) }
             pinceau.color = 0x55FFFFFF; pinceau.strokeWidth = d * 2.1f; t.nativeCanvas.drawPoints(vifs, 0, nv, pinceau)
             pinceau.color = 0xFFFFFFFF.toInt(); pinceau.strokeWidth = d; t.nativeCanvas.drawPoints(vifs, 0, nv, pinceau)
         }
@@ -194,3 +217,6 @@ private fun DrawScope.icDecor(d: Decor, c: Color) {
     }
 }
 private fun DrawScope.icVide(c: Color) = drawRoundRect(c, Offset(size.width * .22f, size.height * .06f), Size(size.width * .56f, size.height * .88f), androidx.compose.ui.geometry.CornerRadius(size.height * .15f), style = Stroke(1.8.dp.toPx()))
+private fun DrawScope.icAimant(c: Color) { val w = size.width; val h = size.height; val e = 1.8.dp.toPx(); drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(w * .26f, 0f); lineTo(w * .26f, h * .5f); cubicTo(w * .26f, h * 1.12f, w * .74f, h * 1.12f, w * .74f, h * .5f); lineTo(w * .74f, 0f) }, c, style = Stroke(e * 1.7f)); for (x in listOf(.17f, .65f)) drawLine(c, Offset(w * x, h * .24f), Offset(w * (x + .18f), h * .24f), e) }
+private fun DrawScope.icReverser(c: Color) { val w = size.width; val h = size.height; val e = 1.8.dp.toPx(); drawArc(c, -60f, 290f, false, Offset(w * .5f - h * .42f, h * .1f), Size(h * .84f, h * .84f), style = Stroke(e, cap = StrokeCap.Round)); val a = Offset(w * .5f + h * .21f, h * .155f); drawLine(c, a, a + Offset(-h * .02f, h * .3f), e, StrokeCap.Round); drawLine(c, a, a + Offset(h * .3f, h * .06f), e, StrokeCap.Round) }
+private fun DrawScope.icRetirer(c: Color) { val e = 1.8.dp.toPx(); val r = size.height * .32f; drawLine(c, center + Offset(-r, -r), center + Offset(r, r), e, StrokeCap.Round); drawLine(c, center + Offset(r, -r), center + Offset(-r, r), e, StrokeCap.Round) }
