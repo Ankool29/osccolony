@@ -1,0 +1,9 @@
+# Osc Colony
+
+Instrument Android original (membrane sculptée + colonie d'oscillateurs), pour un utilisateur qui n'a que son Galaxy S25 Ultra. Tout est construit par GitHub Actions. Étapes : `PLAN.md`.
+
+- Moteur C++ sans dépendance dans `app/src/main/cpp` : `membrane.h` (surface 64 x 64), `moteur.h` (lecture, voix, file de notes), `params.h` (réglages, ajouter seulement à la fin), `jni.cpp` (Oboe). Fil audio sans verrou ni allocation. La membrane avance par blocs de 128 échantillons.
+- Interface Kotlin + Compose en portrait dans `ui/`. `modele/Reglages.kt` : même ordre que `params.h` (vérifié par test).
+- Tests : `tests-moteur/lancer.sh` (g++), `tests-moteur/essai.py` (émulateur, dans la construction).
+- APK : https://github.com/Ankool29/osccolony/releases/download/latest/osc-colony.apk
+- Ne jamais changer `app/debug.keystore`. Textes et commentaires en français. Boutons explicites, petites icônes.

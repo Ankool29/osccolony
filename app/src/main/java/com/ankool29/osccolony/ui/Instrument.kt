@@ -1,0 +1,127 @@
+package com.ankool29.osccolony.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ankool29.osccolony.Moteur
+import com.ankool29.osccolony.modele.Reglage
+import kotlin.math.cos
+import kotlin.math.sin
+
+val Fond = Color(0xFF1B1228)
+val Creux = Color(0xFF2A1D3B)
+val Encre = Color(0xFFF3E3D3)
+val Doux = Color(0xFFB9A3BF)
+val Abricot = Color(0xFFF2A265)
+val Luciole = Color(0xFFD8F26E)
+
+class Etat {
+    val valeurs = mutableStateListOf<Float>().apply { addAll(Reglage.entries.map { it.depart }) }
+    var geste by mutableIntStateOf(1)
+    var octave by mutableIntStateOf(3)
+    var tenir by mutableStateOf(false)
+    var sonPret by mutableStateOf(true)
+    fun regler(r: Reglage, x: Float) { valeurs[r.ordinal] = x.coerceIn(0f, 1f); Moteur.param(r.ordinal, valeurs[r.ordinal]) }
+}
+
+@Composable
+fun Instrument(e: Etat) {
+    Column(Modifier.fillMaxSize().background(Fond).safeDrawingPadding().padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Osc Colony", color = Encre, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
+            if (!e.sonPret) Text("Le son n'a pas démarré", color = Abricot, fontSize = 13.sp, maxLines = 1)
+        }
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { VueMembrane(e, Modifier.aspectRatio(1f)) }
+        Row(Modifier.fillMaxWidth().height(50.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Bouton("Pousser", Icone.POUSSER, e.geste == 1, Modifier.weight(1f)) { e.geste = 1 }
+            Bouton("Creuser", Icone.CREUSER, e.geste == 2, Modifier.weight(1f)) { e.geste = 2 }
+            Bouton("Bomber", Icone.BOMBER, e.geste == 3, Modifier.weight(1f)) { e.geste = 3 }
+            Bouton("Aplanir", Icone.APLANIR, false, Modifier.weight(1f)) { Moteur.ordre(1) }
+            Bouton("Hasard", Icone.HASARD, false, Modifier.weight(1f)) { Moteur.ordre(2) }
+        }
+        Reglage.entries.chunked(5).forEach { rang ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) { rang.forEach { Potard(it, e, Modifier.weight(1f)) } }
+        }
+        Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Petit("−", false, Modifier.width(48.dp), "Octave en dessous") { changerOctave(e, -1) }
+            Text("Octave ${e.octave}", color = Encre, fontSize = 14.sp, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.width(74.dp))
+            Petit("+", false, Modifier.width(48.dp), "Octave au-dessus") { changerOctave(e, 1) }
+            Spacer(Modifier.weight(1f))
+            Petit("Tenir les notes", e.tenir, Modifier.width(140.dp), "Tenir les notes") { e.tenir = !e.tenir; Moteur.tenir(e.tenir) }
+        }
+        Clavier(e, Modifier.fillMaxWidth().height(150.dp).padding(bottom = 6.dp))
+    }
+}
+
+private fun changerOctave(e: Etat, d: Int) { e.octave = (e.octave + d).coerceIn(0, 7) }
+
+@Composable
+private fun Petit(t: String, actif: Boolean, m: Modifier, description: String, action: () -> Unit) =
+    Box(m.fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(if (actif) Luciole else Creux).clickable(onClick = action).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
+        Text(t, color = if (actif) Fond else Encre, fontSize = 14.sp, maxLines = 1)
+    }
+
+private enum class Icone { POUSSER, CREUSER, BOMBER, APLANIR, HASARD }
+
+@Composable
+private fun Bouton(t: String, i: Icone, actif: Boolean, m: Modifier, action: () -> Unit) {
+    val c = if (actif) Fond else Encre
+    Column(m.fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(if (actif) Abricot else Creux).clickable(onClick = action), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Canvas(Modifier.size(26.dp, 18.dp)) { icone(i, c) }
+        Text(t, color = c, fontSize = 12.sp, maxLines = 1)
+    }
+}
+
+private fun DrawScope.icone(i: Icone, c: Color) {
+    val w = size.width; val h = size.height; val s = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round)
+    fun vague(creux: Float) = Path().apply { moveTo(0f, h * .6f); cubicTo(w * .3f, h * .6f, w * .32f, h * (.6f + creux), w * .5f, h * (.6f + creux)); cubicTo(w * .68f, h * (.6f + creux), w * .7f, h * .6f, w, h * .6f) }
+    when (i) {
+        Icone.POUSSER -> { for (k in 0..2) drawArc(c, 200f, 140f, false, Offset(w * (.32f - .16f * k), h * (.55f - .17f * k)), Size(w * (.36f + .32f * k), h * (.5f + .34f * k)), style = s) }
+        Icone.CREUSER -> drawPath(vague(.38f), c, style = s)
+        Icone.BOMBER -> drawPath(vague(-.5f), c, style = s)
+        Icone.APLANIR -> { drawLine(c, Offset(0f, h * .6f), Offset(w, h * .6f), s.width, StrokeCap.Round); drawLine(c, Offset(w * .3f, h * .25f), Offset(w * .7f, h * .25f), s.width * 1.8f, StrokeCap.Round) }
+        Icone.HASARD -> { drawRoundRect(c, Offset(w * .5f - h * .45f, h * .05f), Size(h * .9f, h * .9f), androidx.compose.ui.geometry.CornerRadius(h * .2f), style = s); listOf(-.2f to -.2f, .2f to .2f, 0f to 0f).forEach { (x, y) -> drawCircle(c, h * .085f, Offset(w * .5f + h * x, h * (.5f + y))) } }
+    }
+}
+
+/** Glisser vers le haut ou le bas pour régler, toucher deux fois pour revenir au départ. */
+@Composable
+private fun Potard(r: Reglage, e: Etat, m: Modifier) {
+    val v = e.valeurs[r.ordinal]
+    Column(m.semantics { contentDescription = r.nom }
+        .pointerInput(r) { detectTapGestures(onDoubleTap = { e.regler(r, r.depart) }) }
+        .pointerInput(r) { detectVerticalDragGestures { c, d -> c.consume(); e.regler(r, e.valeurs[r.ordinal] - d / 190.dp.toPx()) } }, horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(Modifier.size(44.dp)) {
+            val b = 4.dp.toPx(); val o = Offset(b, b); val t = Size(size.width - 2 * b, size.height - 2 * b)
+            drawCircle(Creux, size.minDimension / 2 - b * 1.9f)
+            drawArc(Creux, 135f, 270f, false, o, t, style = Stroke(b, cap = StrokeCap.Round))
+            if (v > .004f) drawArc(Abricot, 135f, 270f * v, false, o, t, style = Stroke(b, cap = StrokeCap.Round))
+            val a = Math.toRadians(135.0 + 270 * v); val ray = size.minDimension / 2 - b * 2.6f
+            drawLine(Encre, center + Offset((cos(a) * ray * .45f).toFloat(), (sin(a) * ray * .45f).toFloat()), center + Offset((cos(a) * ray).toFloat(), (sin(a) * ray).toFloat()), 2.4.dp.toPx(), StrokeCap.Round)
+        }
+        Text(r.nom, color = Doux, fontSize = 13.sp, maxLines = 1)
+    }
+}
