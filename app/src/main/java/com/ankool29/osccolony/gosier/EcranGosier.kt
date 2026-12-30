@@ -138,9 +138,9 @@ private fun Visage(e: EtatGosier, m: Modifier) {
             fun a(x: Float, y: Float) = pt(x, y).let { moveTo(it.x, it.y) }
             fun l(x: Float, y: Float) = pt(x, y).let { lineTo(it.x, it.y) }
             fun c(a: Float, b: Float, c: Float, d: Float, x: Float, y: Float) { val q = pt(a, b); val s = pt(c, d); val t = pt(x, y); cubicTo(q.x, q.y, s.x, s.y, t.x, t.y) }
-            a(-1.42f, 3f); l(-1.42f, .4f); c(-1.5f, -.1f, -1.95f, -.5f, -1.9f, -1.3f); c(-1.85f, -2.3f, -1.1f, -2.75f, -.2f, -2.75f); c(.65f, -2.75f, .98f, -2.3f, .98f, -1.86f)
-            c(.98f, -1.72f, 1.02f, -1.66f, 1.12f, -1.55f); c(1.3f, -1.38f, 1.42f, -1.3f, 1.36f, -1.2f); c(1.3f, -1.12f, 1.12f, -1.16f, 1.06f, -1.08f); l(1.04f, -1f); l(.5f, -1f)
-            l(.5f, bas); l(1.0f, bas); c(1.02f, bas + .22f, .92f, menton + .30f, 1.0f, menton + .48f); c(1.02f, menton + .72f, .72f, menton + .82f, .45f, menton + .84f); c(.25f, .25f + moyen * .4f, .1f, .3f, .08f, .6f); l(.08f, 3f); close()
+            a(-2.4f, 3f); l(-2.4f, .4f); c(-2.3f, -.1f, -1.95f, -.5f, -1.9f, -1.3f); c(-1.85f, -2.3f, -1.1f, -2.75f, -.2f, -2.75f); c(.65f, -2.75f, .98f, -2.3f, .98f, -1.86f)
+            c(.98f, -1.72f, 1.02f, -1.66f, 1.12f, -1.55f); c(1.3f, -1.38f, 1.42f, -1.3f, 1.36f, -1.2f); c(1.3f, -1.12f, 1.12f, -1.16f, 1.06f, -1.08f); l(1.04f, -1f); l(.97f, -1f)
+            l(.97f, bas); l(1.0f, bas); c(1.02f, bas + .22f, .92f, menton + .30f, 1.0f, menton + .48f); c(1.02f, menton + .72f, .72f, menton + .82f, .45f, menton + .84f); c(.25f, .25f + moyen * .4f, .1f, .3f, .08f, .6f); l(.08f, 3f); close()
         }
         drawPath(tete, PEAU)
         // oreille et joue
@@ -166,8 +166,8 @@ private fun Visage(e: EtatGosier, m: Modifier) {
         // l'air : lent dans les poches, vif dans les passages étroits, arrêté par une fermeture
         for (k in 0 until BULLES) {
             var s = air[k]; val ici = s.toInt().coerceIn(0, ANNEAUX - 1); val d = v[ici]
-            if (force > .02f && (s >= ANNEAUX - 1 || v[(ici + 1).coerceAtMost(ANNEAUX - 1)] > .02f)) s += dt * (if (s < ANNEAUX) 14f + 34f / (d + .45f) else 26f) * (.5f + force)
-            if (s > 54f) s -= 54f
+            if (force > .02f && (s >= ANNEAUX - 1 || v[(ici + 1).coerceAtMost(ANNEAUX - 1)] > .02f)) s += dt * (if (s < ANNEAUX) 14f + 34f / (d + .45f) else 26f) * (.5f + force) * (.65f + .7f * ((k * .7548777f) % 1f))
+            if (s > 54f) s = Random.nextFloat() * 6
             air[k] = s
             val h = (k * .618034f) % 1f; val a = (force * 1.4f).coerceAtMost(1f) * if (s > 43f) 1 - (s - 43f) / 11f else .9f
             if (a > .02f) { val c = if (s <= 43f) { val e2 = d.coerceAtLeast(0f) * (.15f + .7f * h); Offset(p.x(s, e2), p.y(s, e2)) } else pt(1.02f + (s - 43f) * .035f, -1f + ouvert * (.15f + .7f * h) + (h - .5f) * (s - 43f) * .035f); drawCircle(AIR, r * .014f, c, alpha = a) }

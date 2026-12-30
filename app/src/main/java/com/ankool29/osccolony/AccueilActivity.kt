@@ -86,7 +86,7 @@ private fun DrawScope.colonie() {
     for (a in listOf(3.35f, 3.6f, 3.72f, 4.4f, 4.95f, 5.1f, 5.7f)) { val p = o + Offset(cos(a) * r, sin(a) * r); drawCircle(Luciole, 11.dp.toPx(), p, alpha = .3f); drawCircle(Color.White, 4.dp.toPx(), p) }
 }
 private fun DrawScope.gosier() {
-    val w = size.width; val h = size.height; val o = Offset(w * .76f, h * .66f); val l = Size(w * .36f, h * .50f)
+    val w = size.width; val h = size.height; val o = Offset(w * .78f, h * .71f); val l = Size(w * .34f, h * .44f)
     drawOval(Color(0xFFF0906B), o - Offset(l.width / 2, l.height / 2), l); val d = Size(l.width * .74f, l.height * .62f)
     drawOval(Color(0xFF2B0914), o - Offset(d.width / 2, d.height / 2), d); drawOval(Color(0xFFE86A80), o + Offset(-d.width * .28f, d.height * .10f), Size(d.width * .56f, d.height * .36f))
     for (k in 1..3) drawArc(Encre, 150f, 60f, false, o - Offset(l.width * (.5f + .13f * k), l.height * (.5f + .13f * k)), Size(l.width * (1 + .26f * k), l.height * (1 + .26f * k)), alpha = 1f / k, style = Stroke(2.dp.toPx()))
@@ -102,6 +102,6 @@ private fun DrawScope.biotope() {
 private fun DrawScope.forme() {
     val w = size.width; val h = size.height
     fun objet(dy: Float) = Path().apply { moveTo(w * .42f, h * .74f + dy); cubicTo(w * .55f, h * .42f + dy, w * .66f, h * .36f + dy, w * .78f, h * .40f + dy); cubicTo(w * .98f, h * .46f + dy, w * .98f, h * .92f + dy, w * .78f, h * .96f + dy); cubicTo(w * .62f, h * .99f + dy, w * .55f, h * .84f + dy, w * .42f, h * .74f + dy); close() }
-    drawPath(objet(h * .035f), Color(0xFF7D4B13)); drawPath(objet(0f), Color(0xFFF7CF85))
-    for (k in 1..3) drawCircle(Color(0xFF1D0F02), h * .07f * k, Offset(w * .78f, h * .68f), alpha = 1f / k, style = Stroke(2.dp.toPx()))
+    drawPath(objet(h * .155f), Color(0xFF7D4B13)); drawPath(objet(h * .12f), Color(0xFFF7CF85))
+    for (k in 1..3) drawCircle(Color(0xFF1D0F02), h * .07f * k, Offset(w * .78f, h * .78f), alpha = 1f / k, style = Stroke(2.dp.toPx()))
 }
