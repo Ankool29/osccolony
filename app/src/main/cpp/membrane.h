@@ -81,7 +81,11 @@ private:
         const float cx = x * (N - 1), cy = y * (N - 1), R = r * N;
         const int x0 = std::max(1, (int)(cx - 2.6f * R)), x1 = std::min(N - 2, (int)(cx + 2.6f * R) + 1), y0 = std::max(1, (int)(cy - 2.6f * R)), y1 = std::min(N - 2, (int)(cy + 2.6f * R) + 1);
         for (int j = y0; j <= y1; ++j)
-            for (int i = x0; i <= x1; ++i) f(j * N + i, std::exp(-((i - cx) * (i - cx) + (j - cy) * (j - cy)) / (2 * R * R)));
+            for (int i = x0; i <= x1; ++i) { // la bosse s'annule en douceur à 2,6 R : pas de couture visible ni audible
+                constexpr float B = .034047f;
+                const float p = (std::exp(-((i - cx) * (i - cx) + (j - cy) * (j - cy)) / (2 * R * R)) - B) / (1.f - B);
+                if (p > 0) f(j * N + i, p);
+            }
     }
     void bosse(float* t, float x, float y, float r, float h) { zone(x, y, r, [&](int i, float p) { t[i] += h * p; }); }
     void appuyer(const Doigt& d) { zone(d.x, d.y, .05f, [&](int i, float p) { a[i] += p * (7000.f * (-1.1f * d.force - u[i]) - 60.f * v[i]); }); }
