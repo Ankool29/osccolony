@@ -35,6 +35,7 @@ public class FormeActivity extends Activity {
     private FrameLayout cadre;
     private ValueCallback<Uri[]> attente;
     private PermissionRequest demande;
+    private long relance = -60000;
 
     @Override protected void onCreate(Bundle etat) {
         super.onCreate(etat);
@@ -107,6 +108,19 @@ public class FormeActivity extends Activity {
                 return new WebResourceResponse(type(nom), nom.endsWith("woff2") ? null : "utf-8", new ByteArrayInputStream(d));
             } catch (IOException ignore) { }
             return new WebResourceResponse("text/plain", "utf-8", 404, "Absent", null, new ByteArrayInputStream(new byte[0]));
+        }
+        /** Android peut arrêter le composant web (mémoire, plantage) : sans ceci, il ferme toute l'app. On le relance, sauf s'il retombe aussitôt. */
+        @Override public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail det) {
+            android.util.Log.w("Forme", "composant web arrêté, plantage : " + det.didCrash());
+            if (v != web) return true;
+            cadre.removeView(v);
+            v.destroy();
+            web = null;
+            long t = android.os.SystemClock.elapsedRealtime();
+            if (t - relance < 15000) { finish(); return true; }
+            relance = t;
+            cadre.post(() -> { if (!isDestroyed()) charger(null); });
+            return true;
         }
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest q) { return !HOTE.equals(q.getUrl().getHost()); }
     }

@@ -45,6 +45,7 @@ jobs:
           path: |
             osc-colony.apk
             ecran-*.png
+            ecran-*.txt
       - name: Publication (lien stable « latest »)
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env: { GH_TOKEN: "${{ github.token }}" }
