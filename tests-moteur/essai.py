@@ -6,7 +6,7 @@ def cap(n): A('shell','screencap','-p','/sdcard/e.png');A('pull','/sdcard/e.png'
 def vivant(quand):
     # seuls les plantages de notre app comptent : celles du système plantent parfois au démarrage de l'émulateur
     l=A('logcat','-d','-b','crash');nous='Process: '+PK in l or '>>> '+PK in l
-    if nous or not A('shell','pidof',PK).strip(): cap('erreur');print('ECHEC',quand,l[-3000:]);sys.exit(1)
+    if nous or not A('shell','pidof',PK).strip(): cap('erreur');i=max(0,l.find('FATAL EXCEPTION'));print('ECHEC',quand,l[i:i+3000]);open('ecran-journal.png.txt','w').write(A('logcat','-d'));sys.exit(1)
     print('OK',quand,flush=True)
 A('shell','am','start','-W','-n',PK+'/.AccueilActivity');time.sleep(8);vivant('ouverture');cap(1)
 import re
@@ -18,7 +18,7 @@ def toucher(t):
     if m: a,b,c,d=map(int,m.groups());A('shell','input','tap',str((a+c)//2),str((b+d)//2))
 w,h=map(int,A('shell','wm','size').split()[-1].split('x'))
 # Gosier
-ecran();toucher('Gosier');time.sleep(3);cap('gos1');vivant('gosier');A('shell','input','swipe',str(w//2),str(int(h*.24)),str(w//2),str(int(h*.33)),'2500');time.sleep(1);ecran();toucher('Tenir');toucher('OU');time.sleep(1);A('shell','input','tap',str(w//4),str(int(h*.88)));A('shell','input','tap',str(w*2//3),str(int(h*.92)));time.sleep(2);cap('gos2');toucher('I');time.sleep(2);cap('gos3');toucher('Hasard');toucher('Corps');time.sleep(2);cap('gos4');vivant('gosier formes');ecran();toucher('Parole');toucher('Parler');toucher('Enregistrer');time.sleep(3);cap('gos5');time.sleep(1);cap('gos6');toucher('Enregistrer');time.sleep(3);vivant('gosier parole');ecran();toucher('Vers Sable');time.sleep(5);cap('gos7');vivant('gosier vers sable');ecran();toucher('Accueil');time.sleep(2)
+ecran();toucher('Gosier');time.sleep(3);cap('gos1');vivant('gosier');A('shell','input','swipe',str(w//2),str(int(h*.24)),str(w//2),str(int(h*.33)),'2500');time.sleep(1);ecran();toucher('Tenir');toucher('OU');time.sleep(1);A('shell','input','tap',str(w//4),str(int(h*.88)));A('shell','input','tap',str(w*2//3),str(int(h*.92)));time.sleep(2);cap('gos2');toucher('I');time.sleep(2);cap('gos3');toucher('Hasard');toucher('Corps');time.sleep(2);cap('gos4');vivant('gosier formes');ecran();toucher('Parole');toucher('Parler');toucher('Enregistrer');time.sleep(3);cap('gos5');time.sleep(1);cap('gos6');print('fil audio :',A('shell','dumpsys','media.audio_flinger')[-1:],A('shell','logcat -d | grep -iE "oboe|AAudio|underrun|audio.*(timeout|dead|disconnect)" | tail -12'));toucher('Enregistrer');time.sleep(3);vivant('gosier parole');ecran();toucher('Vers Sable');time.sleep(5);cap('gos7');vivant('gosier vers sable');ecran();toucher('Accueil');time.sleep(2)
 # Biotope
 ecran();toucher('Biotope');time.sleep(4);cap('bio1');vivant('biotope');ecran();toucher('Pic');time.sleep(1);A('shell','input','tap',str(w//2),str(h//3));toucher('Nourrir');A('shell','input','swipe',str(w//2),str(h//3),str(w//2),str(h//3),'3500');cap('bio2');toucher('Vie');time.sleep(1);cap('bio3');toucher('Son');toucher('Orage');time.sleep(6);cap('bio4');toucher('Figer');toucher('Enregistrer');time.sleep(3);toucher('Enregistrer');time.sleep(6);vivant('biotope vie')
 ecran();toucher('Accueil');time.sleep(2);ecran();toucher('Biotope');time.sleep(3);cap('bio5');vivant('biotope retour');ecran();toucher('Vers Sable');time.sleep(5);cap('bio6');vivant('biotope vers sable');ecran();toucher('Accueil');time.sleep(2)

@@ -33,6 +33,8 @@ class SableActivity : ComponentActivity(), SensorEventListener {
         rec = Enregistreur(applicationContext, MoteurSable, "Sable")
         rec.recuperer()
         MoteurSable.aimanter(false)
+        // la liste observée par l'écran naît ici, sur le fil de l'interface : créée par un autre fil pendant le premier dessin, elle fait planter Compose
+        Couches.noms.size
         setContent { EcranSable(etat, rec.vue) { allerAccueil() } }
     }
 
