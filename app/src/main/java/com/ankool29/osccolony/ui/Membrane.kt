@@ -44,7 +44,7 @@ fun VueMembrane(e: Etat, m: Modifier) {
     }
     Canvas(m.clip(RoundedCornerShape(18.dp)).semantics { contentDescription = "Membrane" }.pointerInput(Unit) {
         awaitPointerEventScope {
-            val places = arrayOfNulls<PointerId>(Moteur.DOIGTS)
+            val places = arrayOfNulls<PointerId>(Moteur.DOIGTS - 1) // le dernier est réservé à la pression du clavier MIDI
             try {
                 while (true) {
                     val ev = awaitPointerEvent()

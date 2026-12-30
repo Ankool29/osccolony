@@ -98,7 +98,16 @@ JNI(jboolean, demarrer)(JNIEnv*, jobject) { return gSortie.ouvrir(); }
 JNI(void, arreter)(JNIEnv*, jobject) { gSortie.fermer(); }
 JNI(jint, frequence)(JNIEnv*, jobject) { return gSortie.frequence(); }
 JNI(void, param)(JNIEnv*, jobject, jint i, jfloat x) { gMoteur.param(i, x); }
-JNI(jboolean, note)(JNIEnv*, jobject, jint n, jboolean on) { return gMoteur.note(n, on); }
+JNI(jboolean, note)(JNIEnv*, jobject, jint n, jboolean on, jfloat force) { return gMoteur.note(n, on, force); }
+JNI(void, molette)(JNIEnv*, jobject, jfloat d) { gMoteur.molette(d); }
+JNI(void, enregistrer)(JNIEnv*, jobject, jboolean oui) { gMoteur.enregistrer(oui); }
+JNI(jboolean, aDeborde)(JNIEnv*, jobject) { return gMoteur.aDeborde(); }
+JNI(jint, lireEnregistrement)(JNIEnv* env, jobject, jfloatArray t) {
+    float b[4096];
+    const int n = gMoteur.lireEnregistrement(b, std::min<int>(4096, env->GetArrayLength(t)));
+    env->SetFloatArrayRegion(t, 0, n, b);
+    return n;
+}
 JNI(void, tenir)(JNIEnv*, jobject, jboolean oui) { gMoteur.tenir(oui); }
 JNI(void, ordre)(JNIEnv*, jobject, jint o) { gMoteur.ordre(o); }
 JNI(void, doigt)(JNIEnv*, jobject, jint j, jint mode, jfloat x, jfloat y, jfloat force) { gMoteur.doigt(j, mode, x, y, force); }

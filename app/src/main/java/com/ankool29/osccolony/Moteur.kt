@@ -13,7 +13,11 @@ object Moteur {
     external fun arreter()
     external fun frequence(): Int
     external fun param(numero: Int, valeur: Float)
-    external fun note(note: Int, enfoncee: Boolean): Boolean
+    external fun note(note: Int, enfoncee: Boolean, force: Float): Boolean
+    external fun molette(demiTons: Float)
+    external fun enregistrer(oui: Boolean)
+    external fun aDeborde(): Boolean
+    external fun lireEnregistrement(cible: FloatArray): Int
     external fun tenir(oui: Boolean)
     /** 3 : tout lâcher. */
     external fun ordre(numero: Int)
@@ -26,9 +30,11 @@ object Moteur {
     external fun lireRepos(cible: FloatArray)
     external fun chargerRepos(source: FloatArray): Boolean
 
-    /** Une note relâchée ne doit jamais se perdre : on insiste si la file est pleine. */
-    fun jouer(n: Int, on: Boolean) {
-        repeat(if (on) 1 else 40) { if (note(n, on)) return; Thread.sleep(1) }
+    private val verrouNotes = Any()
+
+    /** Écran et MIDI jouent depuis deux fils : un verrou entre eux, jamais avec le fil audio. Une note relâchée ne doit jamais se perdre : on insiste si la file est pleine. */
+    fun jouer(n: Int, on: Boolean, force: Float = 1f) = synchronized(verrouNotes) {
+        repeat(if (on) 1 else 40) { if (note(n, on, force)) return; Thread.sleep(1) }
     }
 
     /** Remplace la sculpture, en attendant si le moteur n'a pas encore pris la précédente. À appeler hors de l'interface. */

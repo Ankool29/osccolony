@@ -41,7 +41,7 @@ struct Onde {
 struct Voix {
     int note = -1;
     bool tenue = false;
-    float freq = 0, phase = 0, env = 0;
+    float freq = 0, phase = 0, env = 0, force = 1, appui = 1;  // appui : force de frappe, lissée
     uint32_t age = 0;
     // la colonie de cette note
     float th[ESSAIM] = {}, ecart[ESSAIM] = {}, humeur[ESSAIM] = {}, inc[ESSAIM] = {}, poids[ESSAIM] = {}, glisse[ESSAIM] = {};
@@ -70,12 +70,26 @@ public:
         dm[j].store(mode, std::memory_order_release);
     }
     /** Renvoie false si la file est pleine : l'appelant réessaie, une note relâchée ne doit jamais se perdre. */
-    bool note(int n, bool on) {
+    bool note(int n, bool on, float force = 1) {
         const int e = ecrit.load(std::memory_order_relaxed);
         if (e - lu.load(std::memory_order_acquire) >= FILE_N) return false;
-        file[e % FILE_N] = on ? n : -1 - n;
+        file[e % FILE_N] = on ? n + 128 * (int)(127 * std::min(1.f, std::max(0.f, force))) : -1 - n;
         ecrit.store(e + 1, std::memory_order_release);
         return true;
+    }
+    void molette(float demiTons) { pli.store(demiTons, std::memory_order_relaxed); }
+    // Enregistrement : le fil audio copie sa sortie dans un anneau, un autre fil la vide.
+    void enregistrer(bool oui) {
+        if (oui) { recLu.store(recEcrit.load()); debordement.store(false); }
+        enregistre.store(oui);
+    }
+    bool aDeborde() const { return debordement.load(); }
+    int lireEnregistrement(float* t, int max) {
+        const uint32_t l = recLu.load(std::memory_order_relaxed);
+        const int n = std::min<int>(max, recEcrit.load(std::memory_order_acquire) - l);
+        for (int i = 0; i < n; ++i) t[i] = rec[(l + i) % FILE_REC];
+        recLu.store(l + n, std::memory_order_release);
+        return n;
     }
     void tenir(bool oui) { tenu.store(oui, std::memory_order_relaxed); }
     void ordre(int o) { action.store(o, std::memory_order_release); }  // 3 tout lâcher
@@ -147,8 +161,10 @@ public:
                 for (int x = 0; x < l; ++x) {
                     v.env += (v.tenue ? 1.f - v.env : -v.env) * (v.tenue ? ka : kr);
                     v.gain += .001f * (v.unisson - v.gain);  // voir ecouter()
-                    g[x] += v.env * v.gain * a[x];
-                    d[x] += v.env * v.gain * b[x];
+                    v.appui += .004f * (v.force - v.appui);
+                    const float q = v.env * v.gain * v.appui;
+                    g[x] += q * a[x];
+                    d[x] += q * b[x];
                 }
                 v.phase += v.freq / fs * l;
                 v.phase -= std::floor(v.phase);
@@ -161,6 +177,14 @@ public:
             }
             i += l;
             reste -= l;
+        }
+        if (enregistre.load(std::memory_order_relaxed)) {
+            const uint32_t e = recEcrit.load(std::memory_order_relaxed);
+            if (e - recLu.load(std::memory_order_acquire) + 2 * n > FILE_REC) debordement.store(true);
+            else {
+                for (int i = 0; i < 2 * n; ++i) rec[(e + i) % FILE_REC] = sortie[i];
+                recEcrit.store(e + 2 * n, std::memory_order_release);
+            }
         }
     }
     /** Accord de la colonie jouant cette note : 0 dispersée, 1 parfaitement ensemble (h = 2 : en deux clans). */
@@ -177,6 +201,12 @@ private:
 #undef X
     };
     static constexpr int FILE_N = 128;
+    static constexpr uint32_t FILE_REC = 1u << 17;  // plus d'une seconde
+    float rec[FILE_REC] = {};
+    std::atomic<uint32_t> recEcrit{0}, recLu{0};
+    std::atomic<bool> enregistre{false}, debordement{false};
+    std::atomic<float> pli{0};
+    float pliLisse = 0;
     std::atomic<float> reglages[NB_REGLAGES], dx[DOIGTS] = {}, dy[DOIGTS] = {}, df[DOIGTS] = {}, image[NN] = {}, points[POINTS] = {};
     std::atomic<int> dm[DOIGTS] = {}, ecrit{0}, lu{0}, action{0};
     std::atomic<bool> tenu{false}, charge{false};
@@ -262,16 +292,17 @@ private:
             }
     }
 
-    void jouer(int n, bool on) {
+    void jouer(int n, bool on, float force) {
         if (n < 0 || n > 127) return;
         enfonce[n] = on;
         if (!on) return;
         Voix* c = nullptr;
         for (auto& v : voix) if (v.note == n) c = &v;
-        if (!c) for (auto& v : voix) if (v.note < 0) { c = &v; c->phase = 0; c->env = 0; naitre(v); break; }
+        if (!c) for (auto& v : voix) if (v.note < 0) { c = &v; c->phase = 0; c->env = 0; c->appui = force; naitre(v); break; }
         if (!c) { c = &voix[0]; for (auto& v : voix) if ((v.tenue ? 1 : 0) < (c->tenue ? 1 : 0) || (v.tenue == c->tenue && v.age < c->age)) c = &v; }
         c->note = n;
         c->tenue = true;
+        c->force = force;
         c->age = ++horloge;
         c->freq = 440.f * std::pow(2.f, (n - 69) / 12.f);
     }
@@ -280,7 +311,7 @@ private:
         reste = BLOC;
         for (int l = lu.load(std::memory_order_relaxed); l < ecrit.load(std::memory_order_acquire); lu.store(++l, std::memory_order_release)) {
             const int e = file[l % FILE_N];
-            e >= 0 ? jouer(e, true) : jouer(-1 - e, false);
+            e >= 0 ? jouer(e % 128, true, .15f + .85f * (e / 128) / 127.f) : jouer(-1 - e, false, 0);
         }
         const int o = action.exchange(0, std::memory_order_acq_rel);
         if (o == 3) std::fill(enfonce, enfonce + 128, false);
@@ -288,6 +319,8 @@ private:
         for (auto& v : voix) if (v.note >= 0 && v.tenue && !enfonce[v.note] && !garder) v.tenue = false;
         if (charge.load(std::memory_order_acquire)) { membrane.charger(aCharger); charge.store(false, std::memory_order_release); }
 
+        pliLisse += .3f * (pli.load(std::memory_order_relaxed) - pliLisse);
+        for (auto& v : voix) if (v.note >= 0) v.freq = 440.f * std::exp2((v.note + pliLisse - 69) / 12.f);
         membrane.tension = r(TENSION);
         membrane.rappel = r(RAPPEL);
         membrane.amorti = r(AMORTI);

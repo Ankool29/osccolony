@@ -172,7 +172,7 @@ object Atelier {
      * Pose un cycle tout autour du centre. Au bord il garde tous ses détails, vers le centre il s'adoucit :
      * le bouton Rayon devient ainsi un réglage de brillance.
      */
-    private fun anneau(tour: FloatArray, plancher: Float): FloatArray {
+    internal fun anneau(tour: FloatArray, plancher: Float): FloatArray {
         val c = FloatArray(HARMO + 1); val s = FloatArray(HARMO + 1)
         for (k in 1..HARMO) { for (i in tour.indices) { val a = 2 * PI * k * i / TOUR; c[k] += (tour[i] * cos(a)).toFloat(); s[k] += (tour[i] * sin(a)).toFloat() }; c[k] *= 2f / TOUR; s[k] *= 2f / TOUR }
         val rayons = 40; val crete = max(plancher, max(1e-5f, tour.max() - tour.average().toFloat()).coerceAtLeast(tour.average().toFloat() - tour.min()))

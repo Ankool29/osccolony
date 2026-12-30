@@ -27,11 +27,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ankool29.osccolony.Moteur
+import com.ankool29.osccolony.VueRec
+import com.ankool29.osccolony.modele.Boite
 import com.ankool29.osccolony.modele.Comportement
 import com.ankool29.osccolony.modele.Groupe
 import com.ankool29.osccolony.modele.Reglage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
@@ -43,6 +46,7 @@ val Encre = Color(0xFFF3E3D3)
 val Doux = Color(0xFFB9A3BF)
 val Abricot = Color(0xFFF2A265)
 val Luciole = Color(0xFFD8F26E)
+val Rouge = Color(0xFFE0465A)
 
 class Etat {
     val valeurs = mutableStateListOf<Float>().apply { addAll(Reglage.entries.map { it.depart }) }
@@ -52,21 +56,44 @@ class Etat {
     /** Passage en cours vers un comportement ; toucher un bouton rotatif l'interrompt. */
     var passage: Job? = null
     var photo by mutableStateOf<EtatPhoto?>(null)
+    var nomSon by mutableStateOf<String?>(null)
+    /** Petite annonce posée sur la membrane quelques secondes. */
+    var annonce by mutableStateOf<String?>(null)
+    /** Pédale du clavier MIDI, qui tient les notes sans changer le bouton. */
+    var pedale = false
+    fun majTenue() = Moteur.tenir(tenir || pedale)
     var tenir by mutableStateOf(false)
     var sonPret by mutableStateOf(true)
     fun regler(r: Reglage, x: Float) { valeurs[r.ordinal] = x.coerceIn(0f, 1f); Moteur.param(r.ordinal, valeurs[r.ordinal]) }
 }
 
 @Composable
-fun Instrument(e: Etat) {
+fun Instrument(e: Etat, boite: Boite, rec: VueRec) {
     val portee = rememberCoroutineScope()
+    var sons by remember { mutableStateOf(false) }
+    if (sons) FenetreSons(e, boite) { sons = false }
+    LaunchedEffect(rec.message) { if (rec.message != null) e.annonce = rec.message }
+    LaunchedEffect(e.annonce) { if (e.annonce != null) { delay(if (rec.peutEnvoyer && e.annonce == rec.message) 12000 else 5000); e.annonce = null } }
     fun sculpter(f: (Int) -> FloatArray) { portee.launch(Dispatchers.Default) { Moteur.sculpter(f(Moteur.COTE * Moteur.COTE)) } }
     Column(Modifier.fillMaxSize().background(Fond).safeDrawingPadding().padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Osc Colony", color = Encre, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
-            if (!e.sonPret) Text("Le son n'a pas démarré", color = Abricot, fontSize = 13.sp, maxLines = 1)
+        Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(Creux).clickable { sons = true }.padding(horizontal = 12.dp).semantics { contentDescription = "Sons" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Canvas(Modifier.size(18.dp, 14.dp)) { for (k in 0..2) { val y = size.height * (.1f + .4f * k); drawCircle(Abricot, 1.6.dp.toPx(), Offset(1.6.dp.toPx(), y)); drawLine(Encre, Offset(size.width * .32f, y), Offset(size.width, y), 1.8.dp.toPx(), StrokeCap.Round) } }
+                Text(e.nomSon ?: "Sons", color = Encre, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            Row(Modifier.width(132.dp).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(if (rec.enCours) Rouge else Creux).clickable { rec.basculer() }.semantics { contentDescription = "Enregistrer" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                Canvas(Modifier.size(13.dp)) { if (rec.enCours) drawRect(Encre) else drawCircle(Rouge) }
+                Text(if (rec.enCours) "%d:%02d".format(rec.secondes / 60, rec.secondes % 60) else "Enregistrer", color = Encre, fontSize = 14.sp, maxLines = 1)
+            }
         }
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { VueMembrane(e, Modifier.aspectRatio(1f)) }
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            VueMembrane(e, Modifier.aspectRatio(1f))
+            val texte = if (!e.sonPret) "Le son n'a pas démarré. Ferme puis relance l'app." else e.annonce
+            if (texte != null) Row(Modifier.align(Alignment.BottomCenter).padding(10.dp).clip(RoundedCornerShape(12.dp)).background(Fond.copy(alpha = .92f)).padding(start = 14.dp, end = 8.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(texte, color = Encre, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 3, modifier = Modifier.weight(1f, fill = false).padding(vertical = 8.dp))
+                if (rec.peutEnvoyer && texte == rec.message) Box(Modifier.height(36.dp)) { Petit("Envoyer", true, Modifier.width(84.dp), "Envoyer le WAV") { rec.envoyer() } }
+            }
+        }
         Row(Modifier.fillMaxWidth().height(50.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Bouton("Pousser", Icone.POUSSER, e.geste == 1, Modifier.weight(1f)) { e.geste = 1 }
             Bouton("Creuser", Icone.CREUSER, e.geste == 2, Modifier.weight(1f)) { e.geste = 2 }
@@ -94,7 +121,7 @@ fun Instrument(e: Etat) {
             Text("Octave ${e.octave}", color = Encre, fontSize = 14.sp, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.width(74.dp))
             Petit("+", false, Modifier.width(48.dp), "Octave au-dessus") { changerOctave(e, 1) }
             Spacer(Modifier.weight(1f))
-            Petit("Tenir les notes", e.tenir, Modifier.width(140.dp), "Tenir les notes") { e.tenir = !e.tenir; Moteur.tenir(e.tenir) }
+            Petit("Tenir les notes", e.tenir, Modifier.width(140.dp), "Tenir les notes") { e.tenir = !e.tenir; e.majTenue() }
         }
         Clavier(e, Modifier.fillMaxWidth().height(150.dp).padding(bottom = 6.dp))
     }

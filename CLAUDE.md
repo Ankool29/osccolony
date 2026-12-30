@@ -5,6 +5,7 @@ Instrument Android original (membrane sculptée + colonie d'oscillateurs), pour 
 - Moteur C++ sans dépendance dans `app/src/main/cpp` : `membrane.h` (sculpture fine 256 x 256 + mouvement 64 x 64), `moteur.h` (lecture, voix, file de notes), `params.h` (réglages, ajouter seulement à la fin), `jni.cpp` (Oboe). Fil audio sans verrou ni allocation. La membrane avance par blocs de 128 échantillons.
 - Interface Kotlin + Compose en portrait dans `ui/`. `modele/Reglages.kt` : même ordre que `params.h` (vérifié par test).
 - `modele/Photo.kt` : photo vers sculpture, sans dépendance Android (`PhotoTest`). `ui/PanneauPhoto.kt` : écran.
+- `modele/Son.kt` : sons (fichiers `files/sons/*.son`) et sons d'origine. `modele/Midi.kt`, `ClaviersMidi.kt`, `Enregistreur.kt` : repris d'arp2600.
 - Tests : `tests-moteur/lancer.sh` (g++), `tests-moteur/essai.py` (émulateur, dans la construction).
 - APK : https://github.com/Ankool29/osccolony/releases/download/latest/osc-colony.apk
 - Ne jamais changer `app/debug.keystore`. Textes et commentaires en français. Boutons explicites, petites icônes.
