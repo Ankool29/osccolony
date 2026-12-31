@@ -70,7 +70,7 @@ class EtatLieu {
     fun placer(x: Float, y: Float) { hx = x; hy = y; MoteurLieu.placer(x, y) }
     fun ouvrir(p: Piece) {
         batir(p.coins(haut)); if (p.echelle >= 0) { regler(ReglageLieu.ECHELLE, p.echelle); regler(ReglageLieu.DUREE, p.duree) }
-        ecouter(.44f, haut * .68f); placer(.55f, haut * .40f)
+        ecouter(.47f, haut * .60f); placer(.53f, haut * .41f)
     }
 }
 

@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -69,16 +70,17 @@ class AccueilActivity : ComponentActivity() {
 @Composable
 private fun ColumnScope.Porte(nom: String, texte: String, fond: Color, encre: Color, dessin: DrawScope.() -> Unit, action: () -> Unit) =
     Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(fond).clickable(onClick = action).semantics { contentDescription = nom }) {
-        Canvas(Modifier.fillMaxSize(), dessin)
-        Column(Modifier.align(Alignment.TopStart).padding(18.dp)) {
-            Text(nom, color = encre, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-            Text(texte, color = encre, fontSize = 14.sp)
+        // le dessin reste sous le texte, calé en bas à droite
+        Canvas(Modifier.fillMaxSize()) { if (nom == "Sable") dessin() else scale(.70f, .70f, Offset(size.width, size.height)) { dessin() } }
+        Column(Modifier.align(Alignment.TopStart).padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Text(nom, color = encre, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text(texte, color = encre, fontSize = 13.sp)
         }
     }
 
 private fun DrawScope.sable() {
     val c = listOf(0xFFF6D28B, 0xFFC2587F, 0xFF7560A8, 0xFFFBE7BC, 0xFFDD6C68).map { Color(it) }; val r = size.height * .034f
-    for (i in 0 until 170) { val u = ((i * .618034f) % 1f); val x = u * size.width; val pente = size.height * (.30f + .22f * sin(u * 3.4f + .4f)); val y = size.height - ((i * .7548777f) % 1f) * pente; drawCircle(c[i % 5], r, Offset(x, y)) }
+    for (i in 0 until 170) { val u = ((i * .618034f) % 1f); val x = u * size.width; val pente = size.height * (.18f + .16f * sin(u * 3.4f + .4f)); val y = size.height - ((i * .7548777f) % 1f) * pente; drawCircle(c[i % 5], r, Offset(x, y)) }
     for (i in 0..8) drawCircle(c[(i * 3) % 5], r, Offset(size.width * (.80f + .018f * sin(i * 2.3f)), size.height * (.06f + .062f * i)))
 }
 private fun DrawScope.colonie() {
