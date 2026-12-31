@@ -230,7 +230,10 @@ private fun DrawScope.icMur(m: Matiere, c: Color) {
     when (m) {
         Matiere.PIERRE -> { drawRoundRect(c, Offset(w * .14f, h * .1f), Size(w * .72f, h * .8f), CornerRadius(h * .08f), style = Stroke(e)); l(.14f, .5f, .86f, .5f); l(.5f, .1f, .5f, .5f); l(.34f, .5f, .34f, .9f); l(.68f, .5f, .68f, .9f) }
         Matiere.RIDEAU -> { l(.12f, .06f, .88f, .06f); for (k in 0..4) { val x = .18f + .16f * k; drawPath(Path().apply { moveTo(w * x, h * .1f); quadraticTo(w * (x + .07f), h * .5f, w * x, h * .95f) }, c, style = Stroke(e, cap = StrokeCap.Round)) } }
-        Matiere.MONTE, Matiere.DESCEND -> { val s = if (m == Matiere.MONTE) 1f else -1f; fun y(v: Float) = .5f - s * (v - .5f); drawPath(Path().apply { moveTo(w * .12f, h * y(.05f)); for (k in 0..2) { lineTo(w * (.12f + .25f * k), h * y(.05f + .30f * (k + 1))); lineTo(w * (.12f + .25f * (k + 1)), h * y(.05f + .30f * (k + 1))) } }, c, style = Stroke(e, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+        Matiere.MONTE, Matiere.DESCEND -> {
+            val s = if (m == Matiere.MONTE) 1f else -1f
+            val y = { v: Float -> .5f - s * (v - .5f) }
+            drawPath(Path().apply { moveTo(w * .12f, h * y(.05f)); for (k in 0..2) { lineTo(w * (.12f + .25f * k), h * y(.05f + .30f * (k + 1))); lineTo(w * (.12f + .25f * (k + 1)), h * y(.05f + .30f * (k + 1))) } }, c, style = Stroke(e, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
         Matiere.ENVERS -> { drawPath(Path().apply { moveTo(w * .86f, h * .85f); cubicTo(w * .95f, h * .1f, w * .5f, h * .1f, w * .16f, h * .45f) }, c, style = Stroke(e, cap = StrokeCap.Round)); l(.16f, .45f, .22f, .08f); l(.16f, .45f, .44f, .58f) }
         Matiere.HARPE -> { l(.16f, .95f, .16f, .05f); l(.16f, .05f, .86f, .55f); l(.16f, .95f, .86f, .55f); for (k in 1..3) l(.16f + .15f * k, .05f + .107f * k, .16f + .15f * k, .95f - .086f * k) }
         Matiere.PORTE -> { drawPath(Path().apply { moveTo(w * .26f, h * .97f); lineTo(w * .26f, h * .42f); cubicTo(w * .26f, -h * .1f, w * .74f, -h * .1f, w * .74f, h * .42f); lineTo(w * .74f, h * .97f); close() }, c, style = Stroke(e, join = StrokeJoin.Round)); drawCircle(c, h * .07f, Offset(w * .63f, h * .58f)) }
