@@ -11,3 +11,5 @@ g++ -std=c++17 -O2 -Wall -Wno-misleading-indentation -I app/src/main/cpp -o /tmp
 /tmp/test_gosier
 g++ -std=c++17 -O2 -Wall -Wno-misleading-indentation -I app/src/main/cpp -o /tmp/test_lieu tests-moteur/test_lieu.cpp
 /tmp/test_lieu
+g++ -std=c++17 -O2 -Wall -Wno-misleading-indentation -I app/src/main/cpp -o /tmp/test_jardin tests-moteur/test_jardin.cpp
+/tmp/test_jardin

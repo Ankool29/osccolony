@@ -12,6 +12,7 @@
 #include "biotope.h"
 #include "gosier.h"
 #include "lieu.h"
+#include "jardin.h"
 
 namespace {
 col::Moteur gMoteur;
@@ -108,6 +109,8 @@ biotope::Moteur gBiotope((uint32_t)std::chrono::system_clock::now().time_since_e
 Sortie<biotope::Moteur> gSortieBiotope(gBiotope);
 gosier::Moteur gGosier((uint32_t)std::chrono::system_clock::now().time_since_epoch().count());
 Sortie<gosier::Moteur> gSortieGosier(gGosier);
+jardin::Moteur gJardin((uint32_t)std::chrono::system_clock::now().time_since_epoch().count());
+Sortie<jardin::Moteur> gSortieJardin(gJardin);
 lieu::Moteur gLieu;
 Sortie<lieu::Moteur> gSortieLieu(gLieu);
 std::atomic<int> gHabitant{0};
@@ -278,4 +281,28 @@ JNL(jfloatArray, reprendre)(JNIEnv* env, jobject) { return reprise(env, gLieu.me
 JNL(void, enregistrer)(JNIEnv*, jobject, jboolean oui) { gLieu.bande.enregistrer(oui); }
 JNL(jboolean, aDeborde)(JNIEnv*, jobject) { return gLieu.bande.aDeborde(); }
 JNL(jint, lireEnregistrement)(JNIEnv* env, jobject, jfloatArray t) { float b[4096]; const int n = gLieu.bande.lire(b, std::min<int>(4096, env->GetArrayLength(t))); env->SetFloatArrayRegion(t, 0, n, b); return n; }
+}
+
+#define JNJ(type, nom) JNIEXPORT type JNICALL Java_com_ankool29_osccolony_jardin_MoteurJardin_##nom
+extern "C" {
+JNJ(jboolean, demarrer)(JNIEnv*, jobject) { return gSortieJardin.ouvrir(); }
+JNJ(void, arreter)(JNIEnv*, jobject) { gSortieJardin.fermer(); }
+JNJ(jint, frequence)(JNIEnv*, jobject) { return gSortieJardin.frequence(); }
+JNJ(void, param)(JNIEnv*, jobject, jint i, jfloat x) { gJardin.param(i, x); }
+JNJ(void, jouer)(JNIEnv*, jobject, jboolean oui) { gJardin.jouer(oui); }
+JNJ(void, geler)(JNIEnv*, jobject, jboolean oui) { gJardin.geler(oui); }
+JNJ(void, planter)(JNIEnv*, jobject, jint e, jfloat x) { gJardin.planter(e, x); }
+JNJ(void, tailler)(JNIEnv*, jobject, jfloat x, jfloat y) { gJardin.tailler(x, y); }
+JNJ(void, pluie)(JNIEnv*, jobject) { gJardin.pluie(); }
+JNJ(void, renouveler)(JNIEnv*, jobject) { gJardin.renouveler(); }
+JNJ(void, arroser)(JNIEnv*, jobject, jboolean oui, jfloat x) { gJardin.arroser(oui, x); }
+JNJ(void, soleil)(JNIEnv*, jobject, jfloat x, jfloat h) { gJardin.soleil(x, h); }
+JNJ(void, boite)(JNIEnv*, jobject, jfloat h) { gJardin.boite(h); }
+JNJ(jint, tailleVue)(JNIEnv*, jobject) { return jardin::VUE; }
+JNJ(void, vue)(JNIEnv* env, jobject, jfloatArray t) { if (env->GetArrayLength(t) < jardin::VUE) return; static thread_local float b[jardin::VUE]; gJardin.vue(b); env->SetFloatArrayRegion(t, 0, jardin::VUE, b); }
+JNJ(void, restaurer)(JNIEnv* env, jobject, jfloatArray t) { if (env->GetArrayLength(t) != jardin::VUE) return; std::vector<float> b(jardin::VUE); env->GetFloatArrayRegion(t, 0, jardin::VUE, b.data()); gJardin.restaurer(b.data()); }
+JNJ(jfloatArray, reprendre)(JNIEnv* env, jobject) { return reprise(env, gJardin.memoire); }
+JNJ(void, enregistrer)(JNIEnv*, jobject, jboolean oui) { gJardin.bande.enregistrer(oui); }
+JNJ(jboolean, aDeborde)(JNIEnv*, jobject) { return gJardin.bande.aDeborde(); }
+JNJ(jint, lireEnregistrement)(JNIEnv* env, jobject, jfloatArray t) { float b[4096]; const int n = gJardin.bande.lire(b, std::min<int>(4096, env->GetArrayLength(t))); env->SetFloatArrayRegion(t, 0, n, b); return n; }
 }

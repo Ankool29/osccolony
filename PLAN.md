@@ -1,6 +1,6 @@
 # Atelier sonore : plan
 
-Une seule app pour tous les instruments expérimentaux : accueil (`AccueilActivity`), puis Sable, Osc Colony, Gosier, Biotope, Lieu impossible, Forme et matière. Un nouveau concept = une activité et une porte sur l'accueil.
+Une seule app pour tous les instruments expérimentaux : accueil (`AccueilActivity`), puis Sable, Osc Colony, Gosier, Biotope, Lieu impossible, Jardin, Forme et matière. Un nouveau concept = une activité et une porte sur l'accueil.
 
 ## Sable
 
@@ -13,7 +13,7 @@ Une seule app pour tous les instruments expérimentaux : accueil (`AccueilActivi
 
 Une bouche à sculpter : simulation du conduit vocal par tuyaux (Kelly et Lochbaum), source glottique de Liljencrants et Fant. La forme fait la voyelle, une fermeture fait la consonne.
 
-1. **La bouche** : sculpture au doigt, 6 formes, hasard, taille de 6 à 48 cm, nez, foule de trois bouches, parole inventée, clavier, MIDI, WAV, vers Sable. (en test)
+1. **La bouche** : sculpture au doigt, 6 formes, hasard, taille de 6 à 48 cm, nez, foule de trois bouches, parole inventée, clavier, MIDI, WAV, vers Sable. (validée)
 
 Idées gardées : geste enregistré en boucle, faire dire un texte, plusieurs bouches à formes différentes.
 
@@ -21,9 +21,17 @@ Idées gardées : geste enregistré en boucle, faire dire un texte, plusieurs bo
 
 Une pièce à dessiner : chaque mur est un nœud d'un réseau de lignes à retard longues comme les vraies distances (diffusion entre murs, De Sena et al., 2015). Sept matières, dont cinq qui trichent : monte, descend, envers, harpe, porte.
 
-1. **La pièce** : coins et murs à tirer, 5 pièces et hasard, claque, goutte, cloche, micro, Gosier ou Biotope qui jouent dedans, écho figé, respiration, WAV, vers Sable. (en test)
+1. **La pièce** : coins et murs à tirer, 5 pièces et hasard, claque, goutte, cloche, micro, Gosier ou Biotope qui jouent dedans, écho figé, respiration, WAV, vers Sable. (validée)
 
 Idées gardées : pièces reliées en labyrinthe, promenade enregistrée, tes sons de Sable comme habitants.
+
+## Jardin
+
+La plante est la partition : la sève part de la racine en rythme, chaque nœud atteint sonne, plus aigu s'il est haut. Une fourche fait deux voix, un entre-nœud long un silence.
+
+1. **Le jardin** : cinq espèces, pousse, fleurs, fanaison, graines qui varient, soleil que les tiges suivent, arrosage, taille (la pointe coupée réveille le bourgeon d'en dessous), gammes, WAV, vers Sable. (en test)
+
+Idées gardées : boutures (copier une branche), greffe entre espèces, sortie MIDI, le jardin comme habitant du Lieu.
 
 ## Biotope
 

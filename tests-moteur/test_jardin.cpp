@@ -1,0 +1,32 @@
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <memory>
+#include <string>
+#include <vector>
+#include "jardin.h"
+using namespace jardin;
+static int echecs = 0;
+static void ok(const char* n, bool v, double x = 0) { printf("%s %s (%.4g)\n", v ? "OK   " : "ECHEC", n, x); if (!v) ++echecs; }
+static std::vector<float> rendre(Moteur& m, float s, float fs = 48000) { std::vector<float> b(2 * (int)(s * fs)); for (size_t i = 0; i < b.size() / 2; i += 96) m.rendre(&b[2 * i], (int)std::min<size_t>(96, b.size() / 2 - i), fs); return b; }
+static double eff(const std::vector<float>& b) { double s = 0; for (float x : b) s += x * x; return std::sqrt(s / b.size()); }
+static bool sain(const std::vector<float>& b) { for (float x : b) if (!(std::fabs(x) <= 1)) return false; return true; }
+static bool forme(const Moteur& m) { for (auto& p : m.g) if (p.espece >= 0) { if (p.n < 1 || p.n > NOEUDS) return false; for (int i = 1; i < p.n; ++i) { const auto& q = p.p[i]; if (q.parent < 0 || q.parent >= i || q.cumul != p.p[q.parent].cumul + q.pas || !(q.x >= 0 && q.x <= 1 && q.y >= 0 && q.y < 3)) return false; } } return true; }
+static std::string dessin(const Moteur& m) { std::string s; for (auto& p : m.g) { s += char('A' + p.espece + 1); for (int i = 0; i < p.n && p.espece >= 0; ++i) s += char('0' + p.p[i].sorte), s += char('a' + p.p[i].cumul % 26); } return s; }
+static int total(const Moteur& m) { int n = 0; for (auto& p : m.g) if (p.espece >= 0) n += p.n; return n; }
+using M = std::unique_ptr<Moteur>;
+
+int main() {
+    { M m(new Moteur); auto s = rendre(*m, 10.f); ok("ca chante", sain(s) && eff(s) > .04 && eff(s) < .35, eff(s)); m->jouer(false); rendre(*m, 8.f); ok("pause : silence", eff(rendre(*m, 1.f)) < 1e-3); }
+    for (int e = 0; e < ESPECES; ++e) { M m(new Moteur(31 + e)); for (auto& p : m->g) p.espece = -1; m->param(VIE, 1); m->param(CROISSANCE, 1); m->pluie(); m->planter(e, .5f); rendre(*m, 45.f, 12000); int fl = 0, fe = 0; float h = 0; for (auto& p : m->g) if (p.espece == e) for (int i = 0; i < p.n; ++i) { fl += p.p[i].sorte == FLEUR; fe += p.p[i].sorte == FEUILLE; h = std::max(h, p.p[i].y); } const long n0 = m->notes; auto s = rendre(*m, 12.f); const double nps = (m->notes - n0) / 12.; printf("   espece %d : %d noeuds, %d feuilles, %d fleurs, haute de %.2f, %.1f notes/s, niveau %.3f\n", e, total(*m), fe, fl, h, nps, eff(s)); ok("pousse, fleurit et chante", total(*m) >= 6 && fl >= 1 && h > .35 && h < 1.27 && nps > .8 && nps < 9 && eff(s) > .01, h); }
+    for (int k = 0; k < 6; ++k) { M m(new Moteur(900 + k)); m->param(TEMPO, 1); m->param(VIE, .2f + .1f * k); m->param(CROISSANCE, .8f); int mn = 99, mx = 0; double nt = 0, tot = 0; bool f = true, s = true; int vide = 0; for (int i = 0; i < 400; ++i) { const long a = m->notes; s = s && sain(rendre(*m, 1.5f, 8000)); nt += m->notes - a; f = f && forme(*m); const int p = m->population(); if (!p) ++vide; if (i > 20) { mn = std::min(mn, p); mx = std::max(mx, p); tot += p; } } printf("   jardin %d, 10 min : de %d a %d plantes (%.1f), %.1f notes/s, %ld naissances\n", k, mn, mx, tot / 379, nt / 600, m->naissances); ok("se renouvelle sans fin", s && f && mx >= 3 && tot / 379 > 1.8 && m->naissances > 8 && vide < 25 && nt / 600 < 19, vide); }
+    { M m(new Moteur); m->geler(true); rendre(*m, 3.f); auto a = dessin(*m); rendre(*m, 30.f, 12000); ok("fige : la partition ne bouge plus", a == dessin(*m)); m->param(VIE, 1); m->geler(false); m->param(CROISSANCE, 1); rendre(*m, 30.f, 12000); ok("   puis repousse", a != dessin(*m)); }
+    { M m(new Moteur); m->geler(true); rendre(*m, 2.f); auto& p = m->g[0]; const int n = p.n; const auto q = p.p[n / 2]; m->tailler(q.x, q.y); rendre(*m, .1f); ok("tailler enleve une branche", p.n < n && p.n > 0 && forme(*m), n - p.n); const int t = m->population(); m->tailler(p.x, 0); rendre(*m, .1f); ok("   au ras du sol, arrache", m->population() == t - 1); m->tailler(.5f, 2); rendre(*m, .1f); ok("   dans le vide, rien", m->population() == t - 1); for (int i = 0; i < 20; ++i) m->planter(i % 5, .05f * i); rendre(*m, .2f); ok("jardin plein", m->population() == PLANTES && forme(*m)); }
+    { M m(new Moteur(77)), b(new Moteur(77)); for (auto* x : {m.get(), b.get()}) { x->param(VIE, 1); x->param(CROISSANCE, .6f); for (auto& p : x->g) p.espece = -1; x->planter(LIANE, .5f); } m->arroser(true, .5f); rendre(*m, 12.f, 12000); rendre(*b, 12.f, 12000); ok("arroser fait pousser", m->g[0].n > b->g[0].n, m->g[0].n - b->g[0].n); }
+    { M m(new Moteur(5)); m->geler(true); m->soleil(0, 1); rendre(*m, 8.f, 12000); float a = 0; for (int i = 0; i < m->g[2].n; ++i) a += m->g[2].p[i].x / m->g[2].n; m->soleil(1, 1); rendre(*m, 8.f, 12000); float c = 0; for (int i = 0; i < m->g[2].n; ++i) c += m->g[2].p[i].x / m->g[2].n; ok("les tiges suivent le soleil", c > a + .05, c - a); }
+    { M m(new Moteur(8)), b(new Moteur(9)); rendre(*m, 20.f, 12000); std::vector<float> t(VUE); m->vue(t.data()); b->geler(true); b->restaurer(t.data()); rendre(*b, .1f); M c(new Moteur(10)); ok("jardin retrouve", dessin(*b) == dessin(*m) && forme(*b)); for (float& x : t) x = (rand() % 100) - 20; b->restaurer(t.data()); ok("   donnees abimees sans danger", sain(rendre(*b, 2.f)) && forme(*b) && b->population() > 0); for (float& x : t) x = NAN; b->restaurer(t.data()); ok("   ni NaN", sain(rendre(*b, 1.f)) && forme(*b)); }
+    for (int k = 0; k < 6; ++k) { M m(new Moteur(k)); srand(k); bool s = true; for (int q = 0; q < 60; ++q) { m->param(rand() % NB, (rand() % 5) / 4.f); m->planter(rand() % 5, (rand() % 100) / 99.f); m->tailler((rand() % 100) / 99.f, (rand() % 100) / 99.f); if (rand() % 5 == 0) m->pluie(); if (rand() % 12 == 0) m->renouveler(); m->soleil((rand() % 3) / 2.f, (rand() % 3) / 2.f); m->boite(.5f + rand() % 2); m->geler(rand() % 4 == 0); s = s && sain(rendre(*m, .5f, k & 1 ? 44100 : 96000)) && forme(*m); } ok("malmene", s); }
+    { M m(new Moteur); m->param(VIE, 1); m->param(CROISSANCE, 1); m->param(RAMURE, 1); m->param(TEMPO, 1); for (int i = 0; i < 9; ++i) m->planter(i % 5, .1f * i); rendre(*m, 60.f, 12000); auto s = rendre(*m, 5.f); int sat = 0; for (float x : s) sat += std::fabs(x) > .97f; ok("jardin touffu, sans saturer", sat < (int)s.size() / 300 && eff(s) < .4, eff(s)); auto t = std::chrono::steady_clock::now(); rendre(*m, 10.f); const double ch = std::chrono::duration<double>(std::chrono::steady_clock::now() - t).count() / 10; ok("charge, jardin plein", ch < .3, ch); }
+    printf(echecs ? "%d ECHEC(S)\n" : "Tout est bon\n", echecs);
+    return echecs ? 1 : 0;
+}

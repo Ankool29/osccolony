@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.ankool29.osccolony.biotope.BiotopeActivity
 import com.ankool29.osccolony.forme.FormeActivity
 import com.ankool29.osccolony.gosier.GosierActivity
+import com.ankool29.osccolony.jardin.JardinActivity
 import com.ankool29.osccolony.lieu.LieuActivity
 import com.ankool29.osccolony.sable.SableActivity
 import com.ankool29.osccolony.ui.Encre
@@ -60,6 +61,7 @@ class AccueilActivity : ComponentActivity() {
                 Porte("Osc Colony", "Une membrane à sculpter, une colonie qui la chante", Color(0xFF6E3B86), Encre, { colonie() }) { aller(ColonieActivity::class.java) }
                 Porte("Gosier", "Une bouche à sculpter, qui chante et qui parle", Color(0xFFC8344A), Encre, { gosier() }) { aller(GosierActivity::class.java) }
                 Porte("Biotope", "Des rythmes vivants qui naissent, mangent et mutent", Color(0xFF2B6F69), Encre, { biotope() }) { aller(BiotopeActivity::class.java) }
+                Porte("Jardin", "Des plantes dont la forme est la mélodie", Color(0xFF8CCB9B), Fond, { jardin() }) { aller(JardinActivity::class.java) }
                 Porte("Lieu impossible", "Une pièce à dessiner, où l'écho triche", Color(0xFF2F55C8), Encre, { lieu() }) { aller(LieuActivity::class.java) }
                 Porte("Forme et matière", "Dessine ou scanne un objet, frappe-le", Color(0xFFB9772F), Color(0xFF1D0F02), { forme() }) { aller(FormeActivity::class.java) }
             }
@@ -101,6 +103,15 @@ private fun DrawScope.biotope() {
         val o = Offset(size.width * q.first, h * q.second); val r = h * q.third
         drawCircle(c[i], r, o); val m = intArrayOf(0x2511, 0x1010, 0x5455, 0x4908, 0x2448)[i]
         for (k in 0 until 16) if (m shr k and 1 == 1) { val a = k * .3927f - 1.5708f; drawCircle(c[i], 2.6.dp.toPx(), o + Offset(cos(a), sin(a)) * (r * 1.4f + 3.dp.toPx())) }
+    }
+}
+private fun DrawScope.jardin() {
+    val w = size.width; val h = size.height; val t = Color(0xFF2F6E45); val e = 3.4.dp.toPx(); val rond = androidx.compose.ui.graphics.StrokeCap.Round
+    drawCircle(Color(0xFFFFE08A), h * .16f, Offset(w * .60f, h * .42f))
+    for ((q, c) in listOf(Triple(.70f, .62f, -.10f) to 0xFFF0476F, Triple(.82f, .30f, .06f) to 0xFFFFF1B8, Triple(.93f, .52f, -.05f) to 0xFFFF9A4D)) {
+        val (x, y, p) = q; val a = Offset(w * x, h); val b = Offset(w * x + h * p, h * y); drawLine(t, a, b, e, rond)
+        for (k in 1..2) { val m = a + (b - a) * (k * .32f); val z = m + Offset(h * (if (k == 1) .20f else -.18f), -h * .14f); drawLine(t, m, z, e, rond); drawCircle(Color(0xFF4E9A5B), h * .055f, z) }
+        for (k in 0..4) drawCircle(Color(c), h * .055f, b + Offset(cos(k * 1.2566f), sin(k * 1.2566f)) * (h * .06f)); drawCircle(Color(0xFFFFFFFF), h * .035f, b)
     }
 }
 private fun DrawScope.lieu() {
