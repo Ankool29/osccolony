@@ -1,6 +1,6 @@
 # Atelier sonore : plan
 
-Une seule app pour tous les instruments expérimentaux : accueil (`AccueilActivity`), puis Sable, Osc Colony, Gosier, Biotope, Forme et matière. Un nouveau concept = une activité et une porte sur l'accueil.
+Une seule app pour tous les instruments expérimentaux : accueil (`AccueilActivity`), puis Sable, Osc Colony, Gosier, Biotope, Lieu impossible, Forme et matière. Un nouveau concept = une activité et une porte sur l'accueil.
 
 ## Sable
 
@@ -17,11 +17,19 @@ Une bouche à sculpter : simulation du conduit vocal par tuyaux (Kelly et Lochba
 
 Idées gardées : geste enregistré en boucle, faire dire un texte, plusieurs bouches à formes différentes.
 
+## Lieu impossible
+
+Une pièce à dessiner : chaque mur est un nœud d'un réseau de lignes à retard longues comme les vraies distances (diffusion entre murs, De Sena et al., 2015). Sept matières, dont cinq qui trichent : monte, descend, envers, harpe, porte.
+
+1. **La pièce** : coins et murs à tirer, 5 pièces et hasard, claque, goutte, cloche, micro, Gosier ou Biotope qui jouent dedans, écho figé, respiration, WAV, vers Sable. (en test)
+
+Idées gardées : pièces reliées en labyrinthe, promenade enregistrée, tes sons de Sable comme habitants.
+
 ## Biotope
 
 Rythmes vivants : chaque percussion est une créature dont les gènes portent un motif de 16 pas. Elle mange les pas que son espèce laisse libres ; les rythmes s'emboîtent par la concurrence.
 
-1. **L'étang** : cinq espèces, naissances, mutations, prédation, orage, figer, nourrir, poser, retirer ; tempo, swing, WAV, vers Sable. (en test)
+1. **L'étang** : cinq espèces, naissances, mutations, prédation, orage, figer, nourrir, poser, retirer ; tempo, swing, WAV, vers Sable. (validée)
 
 Idées gardées : créatures faites d'un son de Sable ou d'un objet de Forme et matière, saisons, sortie MIDI vers l'OXI et la MPC.
 

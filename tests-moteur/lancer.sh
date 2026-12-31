@@ -9,3 +9,5 @@ g++ -std=c++17 -O2 -Wall -Wno-misleading-indentation -I app/src/main/cpp -o /tmp
 /tmp/test_biotope
 g++ -std=c++17 -O2 -Wall -Wno-misleading-indentation -I app/src/main/cpp -o /tmp/test_gosier tests-moteur/test_gosier.cpp
 /tmp/test_gosier
+g++ -std=c++17 -O2 -Wall -Wno-misleading-indentation -I app/src/main/cpp -o /tmp/test_lieu tests-moteur/test_lieu.cpp
+/tmp/test_lieu

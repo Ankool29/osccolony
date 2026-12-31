@@ -11,6 +11,7 @@
 #include "sable.h"
 #include "biotope.h"
 #include "gosier.h"
+#include "lieu.h"
 
 namespace {
 col::Moteur gMoteur;
@@ -36,10 +37,14 @@ public:
         fermerFlux();
     }
 
+    /** Un moteur ne tourne que dans un fil à la fois : sa propre sortie, ou le lieu qu'il habite. */
+    std::atomic_flag occupe = ATOMIC_FLAG_INIT;
+
     oboe::DataCallbackResult onAudioReady(oboe::AudioStream* s, void* d, int32_t n) override {
         auto* sortie = static_cast<float*>(d);
         const float fs = (float)s->getSampleRate();
-        moteur.rendre(sortie, n, fs);
+        if (occupe.test_and_set(std::memory_order_acquire)) std::fill(sortie, sortie + 2 * n, 0.f);
+        else { moteur.rendre(sortie, n, fs); occupe.clear(std::memory_order_release); }
         if (reglage) reglage->tune();
         return oboe::DataCallbackResult::Continue;
     }
@@ -103,6 +108,20 @@ biotope::Moteur gBiotope((uint32_t)std::chrono::system_clock::now().time_since_e
 Sortie<biotope::Moteur> gSortieBiotope(gBiotope);
 gosier::Moteur gGosier((uint32_t)std::chrono::system_clock::now().time_since_epoch().count());
 Sortie<gosier::Moteur> gSortieGosier(gGosier);
+lieu::Moteur gLieu;
+Sortie<lieu::Moteur> gSortieLieu(gLieu);
+std::atomic<int> gHabitant{0};
+template <class S, class M> void loger(S& sortie, M& m, float* s, int n, float fs) {
+    if (sortie.occupe.test_and_set(std::memory_order_acquire)) return;
+    m.rendre(s, n, fs);
+    sortie.occupe.clear(std::memory_order_release);
+}
+/** L'instrument qui joue dans le lieu : 1 la voix de Gosier, 2 les rythmes de Biotope. */
+void habiterLieu(float* s, int n, float fs) {
+    const int h = gHabitant.load(std::memory_order_relaxed);
+    if (h == 1) loger(gSortieGosier, gGosier, s, n, fs);
+    else if (h == 2) loger(gSortieBiotope, gBiotope, s, n, fs);
+}
 }  // namespace
 
 namespace {
@@ -226,4 +245,37 @@ JNG(jfloatArray, reprendre)(JNIEnv* env, jobject) { return reprise(env, gGosier.
 JNG(void, enregistrer)(JNIEnv*, jobject, jboolean oui) { gGosier.bande.enregistrer(oui); }
 JNG(jboolean, aDeborde)(JNIEnv*, jobject) { return gGosier.bande.aDeborde(); }
 JNG(jint, lireEnregistrement)(JNIEnv* env, jobject, jfloatArray t) { float b[4096]; const int n = gGosier.bande.lire(b, std::min<int>(4096, env->GetArrayLength(t))); env->SetFloatArrayRegion(t, 0, n, b); return n; }
+}
+
+#define JNL(type, nom) JNIEXPORT type JNICALL Java_com_ankool29_osccolony_lieu_MoteurLieu_##nom
+extern "C" {
+JNL(jboolean, demarrer)(JNIEnv*, jobject) { gLieu.habiter = habiterLieu; return gSortieLieu.ouvrir(); }
+JNL(void, arreter)(JNIEnv*, jobject) { gSortieLieu.fermer(); }
+JNL(jint, frequence)(JNIEnv*, jobject) { return gSortieLieu.frequence(); }
+JNL(void, param)(JNIEnv*, jobject, jint i, jfloat x) { gLieu.param(i, x); }
+JNL(void, piece)(JNIEnv* env, jobject, jfloatArray xy, jintArray m) {
+    const int n = std::min<int>(lieu::MURS, std::min<int>(env->GetArrayLength(xy) / 2, env->GetArrayLength(m)));
+    if (n < 3) return;
+    float a[2 * lieu::MURS]; jint b[lieu::MURS]; int c[lieu::MURS];
+    env->GetFloatArrayRegion(xy, 0, 2 * n, a); env->GetIntArrayRegion(m, 0, n, b);
+    std::copy(b, b + n, c);
+    gLieu.piece(n, a, c);
+}
+JNL(void, oreille)(JNIEnv*, jobject, jfloat x, jfloat y) { gLieu.oreille(x, y); }
+JNL(void, placer)(JNIEnv*, jobject, jfloat x, jfloat y) { gLieu.placer(x, y); }
+JNL(void, habitant)(JNIEnv*, jobject, jint h) { gHabitant.store(h); }
+JNL(void, frapper)(JNIEnv*, jobject, jint sorte, jfloat x, jfloat y) { gLieu.frapper(sorte, x, y); }
+JNL(void, figer)(JNIEnv*, jobject, jboolean oui) { gLieu.figer(oui); }
+JNL(void, taire)(JNIEnv*, jobject) { gLieu.taire(); }
+JNL(void, charger)(JNIEnv* env, jobject, jfloatArray t, jint fs) {
+    auto s = std::make_unique<std::vector<float>>(env->GetArrayLength(t));
+    env->GetFloatArrayRegion(t, 0, (jsize)s->size(), s->data());
+    std::lock_guard<std::mutex> l(gChargement);
+    gLieu.charger(std::move(s), (float)fs);
+}
+JNL(void, vue)(JNIEnv* env, jobject, jfloatArray t) { float b[lieu::VUE]; gLieu.vue(b); env->SetFloatArrayRegion(t, 0, lieu::VUE, b); }
+JNL(jfloatArray, reprendre)(JNIEnv* env, jobject) { return reprise(env, gLieu.memoire); }
+JNL(void, enregistrer)(JNIEnv*, jobject, jboolean oui) { gLieu.bande.enregistrer(oui); }
+JNL(jboolean, aDeborde)(JNIEnv*, jobject) { return gLieu.bande.aDeborde(); }
+JNL(jint, lireEnregistrement)(JNIEnv* env, jobject, jfloatArray t) { float b[4096]; const int n = gLieu.bande.lire(b, std::min<int>(4096, env->GetArrayLength(t))); env->SetFloatArrayRegion(t, 0, n, b); return n; }
 }

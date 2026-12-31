@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import com.ankool29.osccolony.biotope.BiotopeActivity
 import com.ankool29.osccolony.forme.FormeActivity
 import com.ankool29.osccolony.gosier.GosierActivity
+import com.ankool29.osccolony.lieu.LieuActivity
 import com.ankool29.osccolony.sable.SableActivity
 import com.ankool29.osccolony.ui.Encre
 import com.ankool29.osccolony.ui.Fond
@@ -58,6 +59,7 @@ class AccueilActivity : ComponentActivity() {
                 Porte("Osc Colony", "Une membrane à sculpter, une colonie qui la chante", Color(0xFF6E3B86), Encre, { colonie() }) { aller(ColonieActivity::class.java) }
                 Porte("Gosier", "Une bouche à sculpter, qui chante et qui parle", Color(0xFFC8344A), Encre, { gosier() }) { aller(GosierActivity::class.java) }
                 Porte("Biotope", "Des rythmes vivants qui naissent, mangent et mutent", Color(0xFF2B6F69), Encre, { biotope() }) { aller(BiotopeActivity::class.java) }
+                Porte("Lieu impossible", "Une pièce à dessiner, où l'écho triche", Color(0xFF2F55C8), Encre, { lieu() }) { aller(LieuActivity::class.java) }
                 Porte("Forme et matière", "Dessine ou scanne un objet, frappe-le", Color(0xFFB9772F), Color(0xFF1D0F02), { forme() }) { aller(FormeActivity::class.java) }
             }
         }
@@ -98,6 +100,12 @@ private fun DrawScope.biotope() {
         drawCircle(c[i], r, o); val m = intArrayOf(0x2511, 0x1010, 0x5455, 0x4908, 0x2448)[i]
         for (k in 0 until 16) if (m shr k and 1 == 1) { val a = k * .3927f - 1.5708f; drawCircle(c[i], 2.6.dp.toPx(), o + Offset(cos(a), sin(a)) * (r * 1.4f + 3.dp.toPx())) }
     }
+}
+private fun DrawScope.lieu() {
+    val w = size.width; val h = size.height; val o = Offset(w * .78f, h * .66f); val c = listOf(0xFFEFE4D0, 0xFFFFC857, 0xFFFF7D5C, 0xFF8EE08A).map { Color(it) }
+    // une pièce dans une pièce dans une pièce
+    for (k in 0..3) { val a0 = .35f * k + .5f; val r = h * (.40f - .09f * k); val p = List(5) { val a = a0 + it * 1.25664f; o + Offset(cos(a) * r * 1.5f, sin(a) * r) }
+        drawPath(Path().apply { p.forEachIndexed { i, q -> if (i == 0) moveTo(q.x, q.y) else lineTo(q.x, q.y) }; close() }, if (k % 2 == 0) Color(0xFF0E1840) else Color(0xFF24408E)); for (i in 0..4) drawLine(c[(i * i + k) % 4], p[i], p[(i + 1) % 5], 2.4.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round) }
 }
 private fun DrawScope.forme() {
     val w = size.width; val h = size.height
